@@ -122,17 +122,25 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			return "template must be a non-empty string"
 		}
 		validTemplates := map[string]bool{
-			"button":        true,
-			"card":          true,
-			"nav-bar":       true,
-			"form-field":    true,
-			"list-item":     true,
-			"modal-dialog":  true,
-			"hero-section":  true,
-			"feature-grid":  true,
+			"button":            true,
+			"card":              true,
+			"nav-bar":           true,
+			"form-field":        true,
+			"list-item":         true,
+			"modal-dialog":      true,
+			"hero-section":      true,
+			"feature-grid":      true,
+			"dashboard-layout":  true,
+			"data-table":        true,
+			"form-stacked":      true,
+			"empty-state":       true,
+			"loading-state":     true,
+			"error-state":       true,
+			"bottom-nav":        true,
+			"onboarding-wizard": true,
 		}
 		if !validTemplates[s] {
-			return fmt.Sprintf("unknown template %q. Available: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid", s)
+			return fmt.Sprintf("unknown template %q. Available: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid, dashboard-layout, data-table, form-stacked, empty-state, loading-state, error-state, bottom-nav, onboarding-wizard", s)
 		}
 		if raw, ok := params["props"]; ok && raw != nil {
 			if _, ok := raw.(map[string]interface{}); !ok {
