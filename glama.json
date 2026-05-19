@@ -24,6 +24,8 @@
     { "name": "get_fonts", "description": "All fonts used in current page, sorted by frequency" },
     { "name": "run_design_linter", "description": "Audit a UI design tree for meaningless names, 8pt grid violations, missing auto-layout, WCAG AA contrast, and off-frame children. Returns structured findings with codes/severity/suggestions." },
     { "name": "apply_linter_fixes", "description": "Auto-fix every fixable finding from run_design_linter (padding/spacing rounded to 8pt, missing auto-layout enabled). Closes the feedback loop without manual edits." },
+    { "name": "get_activity_log", "description": "Return the recent in-memory log of write tool invocations (capacity 200). Useful after disconnect/resume so the agent can see what was just touched without re-reading the whole document. Filterable by tool name and timestamp." },
+    { "name": "audit_design_state", "description": "Synthesize a single 'where am I?' report for an AI agent: saved ai_state metadata, recursive frame inventory, pending lint findings, recent activity log, and which IDs in saved state no longer exist. Pass nodeId or rootName to scope." },
     { "name": "find_closest_style", "description": "Find the closest matching local style for a given color" },
     { "name": "get_reactions", "description": "Prototype/interaction reactions on a node" },
     { "name": "get_screenshot", "description": "Base64 image of node(s)" },

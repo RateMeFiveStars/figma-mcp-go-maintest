@@ -103,7 +103,29 @@ func addDesignStrategy(s *server.MCPServer) {
     - Group related elements together in frames
     - Keep consistent spacing and alignment
     - All write operations are undoable via Ctrl/Cmd+Z in Figma
-    - Prefer create_design_from_spec over individual create calls for complex layouts`),
+    - Prefer create_design_from_spec over individual create calls for complex layouts
+
+12. Design-System References (prefer over raw values):
+    - Reference local styles and components by '@Name' instead of memorising
+      Figma IDs: fillStyleId: "@Primary/500", textStyleId: "@Heading/H1",
+      component: "@Button/Primary".
+    - INSTANCE specs accept componentProperties for batch variant changes
+      and an 'overrides' tree keyed by child name (or 'parent/child' path)
+      for content swaps. Use this instead of detach + recreate.
+    - When the file has no design system yet, call
+      install_default_design_system (if available) to seed a 'Devin/'
+      namespace, then reference those tokens with '@Devin/...'.
+
+13. Smart Defaults + Verify Mode (PR4):
+    - create_design_from_spec applies smart defaults automatically: TEXT
+      with no font becomes Inter 14px #111827; auto-layout frames with no
+      padding get 16px; with 2+ children and no spacing get 12px. Inspect
+      data.defaultsApplied to see what was filled in. Opt out with
+      smartDefaults: false.
+    - Pass verify: true to get data.verification.{screenshot, lint} in the
+      same response. Forward verification.lint.fixableCodes into
+      apply_linter_fixes to self-correct 8pt-grid + missing-auto-layout
+      issues with one extra call.`),
 				),
 			},
 		), nil

@@ -5,8 +5,9 @@ import { handleWriteVariableRequest } from "./write-variables";
 import { handleWriteComponentRequest } from "./write-components";
 import { handleWritePrototypeRequest } from "./write-prototype";
 import { handleWritePageRequest } from "./write-page";
+import { recordActivity } from "./activity-log";
 
-export const handleWriteRequest = async (request: any) =>
+const dispatch = async (request: any) =>
   (await handleWriteCreateRequest(request)) ??
   (await handleWriteModifyRequest(request)) ??
   (await handleWriteStyleRequest(request)) ??
@@ -14,3 +15,17 @@ export const handleWriteRequest = async (request: any) =>
   (await handleWriteComponentRequest(request)) ??
   (await handleWritePrototypeRequest(request)) ??
   (await handleWritePageRequest(request));
+
+export const handleWriteRequest = async (request: any) => {
+  const started = Date.now();
+  try {
+    const response = await dispatch(request);
+    // Only record successful matches — handlers that returned null indicate
+    // the request wasn't a write at all.
+    if (response) recordActivity(request, response, started);
+    return response;
+  } catch (error) {
+    recordActivity(request, undefined, started, error);
+    throw error;
+  }
+};

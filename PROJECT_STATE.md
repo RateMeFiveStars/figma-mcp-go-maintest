@@ -176,3 +176,32 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   mode), 1 new Go test (`TestValidateRPC_CreateDesignFromSpec_NewOptions`).
   Plugin suite: 291 passing (was 280). Tool count unchanged at 86 —
   no new tools; only new fields on `create_design_from_spec`.
+
+### PR5 — Activity log + resume tools + workflow prompts (2026-05-19)
+
+- New plugin module `plugin/src/activity-log.ts` — ring buffer (capacity
+  200) of every write tool invocation routed through
+  `handleWriteRequest`. Each entry captures `{ts, tool, nodeIds, ok,
+  durationMs, summary, params, error}`. Heavy blobs (`imageData`,
+  `imageBytes`, `bytes`, `base64`, `svg`, `content`) are redacted and
+  long strings are truncated so the log stays compact.
+- Two new MCP tools on top of the log:
+  - `get_activity_log({ tool?, since?, limit? })` — filters the buffer
+    so the agent can pull just what changed since a checkpoint or just
+    the last N entries from a specific tool.
+  - `audit_design_state({ nodeId?, rootName? })` — synthesises a
+    single "where am I?" report: saved `ai_state` metadata + recursive
+    frame inventory + pending lint findings + recent activity log +
+    list of IDs mentioned in saved state that no longer exist. Pair
+    with `get_ai_state` after a disconnect to resume cleanly.
+- New prompt `complex_ui_workflow` — 6-step SOP (resume check →
+  inventory → tokens → components → screens → verify → save) plus an
+  explicit recovery pattern for "continue" / disconnect cases.
+- Upgraded `design_strategy` with sections 12 and 13 that point models
+  at `@Name` references and the PR4 verify/smartDefaults workflow.
+- Schema validation added for both new tools. Tool count: 86 → 88;
+  prompt count grew by 1.
+- Tests: 9 new Vitest cases in `activity-log.test.ts`; 2 new Go test
+  groups (`TestValidateRPC_GetActivityLog`,
+  `TestValidateRPC_AuditDesignState`). Existing
+  `TestToolSchemas_AllToolsRegistered` updated to 88.

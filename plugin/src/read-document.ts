@@ -7,6 +7,7 @@ import {
 } from "./serializers";
 import { readAIState } from "./ai-state";
 import { lintTree, applyLinterFix } from "./lint-engine";
+import { getActivityLog } from "./activity-log";
 
 export const handleReadDocumentRequest = async (request: any) => {
   switch (request.type) {
@@ -623,6 +624,127 @@ export const handleReadDocumentRequest = async (request: any) => {
           skippedCount: skipped.length,
           fixed,
           skipped,
+        },
+      };
+    }
+
+    case "get_activity_log": {
+      const params = request.params || {};
+      const log = getActivityLog({
+        since: typeof params.since === "number" ? params.since : undefined,
+        tool: typeof params.tool === "string" ? params.tool : undefined,
+        limit: typeof params.limit === "number" ? params.limit : undefined,
+      });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: log,
+      };
+    }
+
+    case "audit_design_state": {
+      const params = request.params || {};
+
+      // 1. Read the saved AI state (if any) so the agent can compare its
+      //    plan against the current document.
+      const aiState = await readAIState();
+
+      // 2. Decide which subtree to audit: explicit nodeId > rootName match >
+      //    current page.
+      let root: any | null = null;
+      if (typeof params.nodeId === "string" && params.nodeId) {
+        root = await figma.getNodeByIdAsync(params.nodeId);
+        if (!root) throw new Error(`Node not found: ${params.nodeId}`);
+      } else if (typeof params.rootName === "string" && params.rootName) {
+        const wanted = params.rootName;
+        for (const child of figma.currentPage.children) {
+          if (child.name === wanted) {
+            root = child;
+            break;
+          }
+        }
+      }
+      const auditRoot = root || figma.currentPage;
+
+      // 3. Recursive frame inventory under the audit root.
+      const frames: any[] = [];
+      const walk = (node: any) => {
+        if (!node) return;
+        if (node.type === "FRAME" || node.type === "SECTION" || node.type === "COMPONENT") {
+          frames.push({
+            id: node.id,
+            name: node.name,
+            type: node.type,
+            width: node.width,
+            height: node.height,
+            childCount: Array.isArray(node.children) ? node.children.length : 0,
+          });
+        }
+        if (Array.isArray(node.children)) {
+          for (const c of node.children) walk(c);
+        }
+      };
+      if (Array.isArray((auditRoot as any).children)) {
+        for (const c of (auditRoot as any).children) walk(c);
+      } else {
+        walk(auditRoot);
+      }
+
+      // 4. Lint findings — only those still pending under the audit root.
+      let findings: any[] = [];
+      try {
+        findings = lintTree(auditRoot);
+      } catch (e) {
+        findings = [];
+      }
+      const bySeverity = findings.reduce<Record<string, number>>((acc, f) => {
+        acc[f.severity] = (acc[f.severity] || 0) + 1;
+        return acc;
+      }, {});
+      const fixableCodes = Array.from(
+        new Set(findings.filter((f) => f.fixable).map((f) => f.code)),
+      );
+
+      // 5. Recent activity from the in-memory log.
+      const activity = getActivityLog({ limit: 20 });
+
+      // 6. Diff: which IDs are mentioned in saved state but no longer exist
+      //    in the document.  Helps the agent notice that a touched node has
+      //    been deleted between sessions.
+      const missingFromState: string[] = [];
+      if (aiState && typeof aiState.content === "string") {
+        const ids = aiState.content.match(/\b\d+:\d+\b/g) || [];
+        for (const id of ids) {
+          const n = await figma.getNodeByIdAsync(id);
+          if (!n) missingFromState.push(id);
+        }
+      }
+
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          rootId: (auditRoot as any).id || null,
+          rootName: (auditRoot as any).name || figma.currentPage.name,
+          aiState: aiState
+            ? {
+                format: aiState.format,
+                length:
+                  typeof aiState.content === "string"
+                    ? aiState.content.length
+                    : 0,
+                updatedAt: aiState.updatedAt,
+              }
+            : null,
+          frames,
+          lint: {
+            total: findings.length,
+            bySeverity,
+            fixableCodes,
+            findings,
+          },
+          recentActivity: activity.entries,
+          missingFromState,
         },
       };
     }

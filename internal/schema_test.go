@@ -1824,3 +1824,55 @@ func TestValidateRPC_CreateDesignFromSpec_NewOptions(t *testing.T) {
 		t.Errorf("unexpected error on valid options: %s", msg)
 	}
 }
+
+func TestValidateRPC_GetActivityLog(t *testing.T) {
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "empty ok", params: map[string]interface{}{}, wantErr: false},
+		{name: "valid tool", params: map[string]interface{}{"tool": "create_frame"}, wantErr: false},
+		{name: "tool wrong type", params: map[string]interface{}{"tool": 5.0}, wantErr: true},
+		{name: "since string", params: map[string]interface{}{"since": "now"}, wantErr: true},
+		{name: "limit string", params: map[string]interface{}{"limit": "10"}, wantErr: true},
+		{name: "limit zero", params: map[string]interface{}{"limit": 0.0}, wantErr: true},
+		{name: "valid limit", params: map[string]interface{}{"limit": 20.0}, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("get_activity_log", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error, got none")
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("expected no error, got %s", msg)
+			}
+		})
+	}
+}
+
+func TestValidateRPC_AuditDesignState(t *testing.T) {
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "empty ok", params: map[string]interface{}{}, wantErr: false},
+		{name: "valid nodeId", params: map[string]interface{}{"nodeId": "4029:12"}, wantErr: false},
+		{name: "bad nodeId", params: map[string]interface{}{"nodeId": "not-a-colon-id"}, wantErr: true},
+		{name: "valid rootName", params: map[string]interface{}{"rootName": "Dashboard"}, wantErr: false},
+		{name: "rootName wrong type", params: map[string]interface{}{"rootName": 7.0}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("audit_design_state", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error, got none")
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("expected no error, got %s", msg)
+			}
+		})
+	}
+}
