@@ -2,7 +2,7 @@
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "maintainers": ["vkhanhqui"],
   "name": "figma-mcp-go",
-  "description": "Figma MCP server with full read/write access via plugin bridge — no API token, no rate limits. 81 tools for design automation: styles, variables, components, prototypes, workflow state, and content.",
+  "description": "Figma MCP server with full read/write access via plugin bridge — no API token, no rate limits. 85 tools for design automation: styles, variables, components, prototypes, workflow state, and content.",
   "license": "MIT",
   "tools": [
     { "name": "get_document", "description": "Full current page tree" },
@@ -85,6 +85,10 @@
     { "name": "add_page", "description": "Add a new page to the Figma document" },
     { "name": "delete_page", "description": "Delete a page from the Figma document" },
     { "name": "rename_page", "description": "Rename a page in the Figma document" },
-    { "name": "export_tokens", "description": "Export design tokens" }
+    { "name": "export_tokens", "description": "Export design tokens" },
+    { "name": "set_layout_grids", "description": "Apply column/row/grid responsive layout grids to a FRAME" },
+    { "name": "set_layout_sizing", "description": "Set per-axis layout sizing (HUG/FILL/FIXED) on auto-layout children" },
+    { "name": "set_text_resize", "description": "Configure textAutoResize, textTruncation, and maxLines on TEXT nodes" },
+    { "name": "set_strokes_advanced", "description": "Apply stroke alignment, dash pattern, cap/join, and per-side weights" }
   ]
 }

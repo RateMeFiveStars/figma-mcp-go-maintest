@@ -564,4 +564,126 @@ func registerWriteModifyTools(s *server.MCPServer, node *Node) {
 		resp, err := node.Send(ctx, "find_replace_text", nodeIDs, params)
 		return renderResponse(resp, err)
 	})
+
+	s.AddTool(mcp.NewTool("set_layout_grids",
+		mcp.WithDescription("Replace the layout grids on a FRAME with the provided grid specs. Use COLUMNS/ROWS for responsive web/mobile grids, GRID for an evenly-spaced overlay."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("FRAME node ID in colon format e.g. '4029:12345'"),
+		),
+		mcp.WithArray("grids",
+			mcp.Required(),
+			mcp.Description("Array of layout grid specs. Each item: { pattern: COLUMNS|ROWS|GRID, alignment, count, gutterSize, sectionSize, offset, color, opacity, visible }"),
+			mcp.Items(map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"pattern":     map[string]any{"type": "string", "enum": []string{"COLUMNS", "ROWS", "GRID"}},
+					"alignment":   map[string]any{"type": "string", "enum": []string{"MIN", "MAX", "CENTER", "STRETCH"}},
+					"count":       map[string]any{"type": "number"},
+					"gutterSize":  map[string]any{"type": "number"},
+					"sectionSize": map[string]any{"type": "number"},
+					"offset":      map[string]any{"type": "number"},
+					"color":       map[string]any{"type": "string"},
+					"opacity":     map[string]any{"type": "number"},
+					"visible":     map[string]any{"type": "boolean"},
+				},
+			}),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		nodeID, _ := req.GetArguments()["nodeId"].(string)
+		params := map[string]interface{}{}
+		if g, ok := req.GetArguments()["grids"].([]interface{}); ok {
+			params["grids"] = g
+		}
+		resp, err := node.Send(ctx, "set_layout_grids", []string{nodeID}, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("set_layout_sizing",
+		mcp.WithDescription("Set per-axis layout sizing (HUG/FILL/FIXED) on auto-layout children. HUG = size to content, FILL = stretch to fill parent, FIXED = keep current size. Skips nodes whose parent isn't auto-layout."),
+		mcp.WithArray("nodeIds",
+			mcp.Required(),
+			mcp.Description("Node IDs in colon format e.g. ['4029:12345']"),
+			mcp.WithStringItems(),
+		),
+		mcp.WithString("horizontal", mcp.Description("Horizontal sizing: HUG, FILL, or FIXED")),
+		mcp.WithString("vertical", mcp.Description("Vertical sizing: HUG, FILL, or FIXED")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		raw, _ := req.GetArguments()["nodeIds"].([]interface{})
+		nodeIDs := toStringSlice(raw)
+		params := map[string]interface{}{}
+		if h, ok := req.GetArguments()["horizontal"].(string); ok && h != "" {
+			params["horizontal"] = h
+		}
+		if v, ok := req.GetArguments()["vertical"].(string); ok && v != "" {
+			params["vertical"] = v
+		}
+		resp, err := node.Send(ctx, "set_layout_sizing", nodeIDs, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("set_text_resize",
+		mcp.WithDescription("Configure how a TEXT node grows with its content: textAutoResize (NONE/WIDTH/HEIGHT/WIDTH_AND_HEIGHT/TRUNCATE), textTruncation (DISABLED/ENDING), and maxLines."),
+		mcp.WithArray("nodeIds",
+			mcp.Required(),
+			mcp.Description("TEXT node IDs in colon format e.g. ['4029:12345']"),
+			mcp.WithStringItems(),
+		),
+		mcp.WithString("textAutoResize", mcp.Description("Auto-resize behaviour: NONE, WIDTH, HEIGHT, WIDTH_AND_HEIGHT, or TRUNCATE")),
+		mcp.WithString("textTruncation", mcp.Description("Truncation behaviour: DISABLED or ENDING")),
+		mcp.WithNumber("maxLines", mcp.Description("Maximum lines (requires textTruncation = ENDING)")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		raw, _ := req.GetArguments()["nodeIds"].([]interface{})
+		nodeIDs := toStringSlice(raw)
+		params := map[string]interface{}{}
+		for _, k := range []string{"textAutoResize", "textTruncation"} {
+			if v, ok := req.GetArguments()[k].(string); ok && v != "" {
+				params[k] = v
+			}
+		}
+		if v, ok := req.GetArguments()["maxLines"].(float64); ok {
+			params["maxLines"] = v
+		}
+		resp, err := node.Send(ctx, "set_text_resize", nodeIDs, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("set_strokes_advanced",
+		mcp.WithDescription("Apply advanced stroke properties — alignment, cap, join, dash pattern, and per-side weights (top/right/bottom/left) — to one or more nodes."),
+		mcp.WithArray("nodeIds",
+			mcp.Required(),
+			mcp.Description("Node IDs in colon format e.g. ['4029:12345']"),
+			mcp.WithStringItems(),
+		),
+		mcp.WithString("strokeAlign", mcp.Description("Stroke alignment: INSIDE, OUTSIDE, or CENTER")),
+		mcp.WithString("strokeCap", mcp.Description("Stroke cap: NONE, ROUND, SQUARE, ARROW_LINES, ARROW_EQUILATERAL")),
+		mcp.WithString("strokeJoin", mcp.Description("Stroke join: MITER, BEVEL, or ROUND")),
+		mcp.WithArray("dashPattern",
+			mcp.Description("Dash pattern array of numbers e.g. [4, 2]"),
+			mcp.WithNumberItems(),
+		),
+		mcp.WithNumber("strokeWeightTop", mcp.Description("Top stroke weight (px)")),
+		mcp.WithNumber("strokeWeightRight", mcp.Description("Right stroke weight (px)")),
+		mcp.WithNumber("strokeWeightBottom", mcp.Description("Bottom stroke weight (px)")),
+		mcp.WithNumber("strokeWeightLeft", mcp.Description("Left stroke weight (px)")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		raw, _ := req.GetArguments()["nodeIds"].([]interface{})
+		nodeIDs := toStringSlice(raw)
+		params := map[string]interface{}{}
+		for _, k := range []string{"strokeAlign", "strokeCap", "strokeJoin"} {
+			if v, ok := req.GetArguments()[k].(string); ok && v != "" {
+				params[k] = v
+			}
+		}
+		if dp, ok := req.GetArguments()["dashPattern"].([]interface{}); ok {
+			params["dashPattern"] = dp
+		}
+		for _, k := range []string{"strokeWeightTop", "strokeWeightRight", "strokeWeightBottom", "strokeWeightLeft"} {
+			if v, ok := req.GetArguments()[k].(float64); ok {
+				params[k] = v
+			}
+		}
+		resp, err := node.Send(ctx, "set_strokes_advanced", nodeIDs, params)
+		return renderResponse(resp, err)
+	})
 }

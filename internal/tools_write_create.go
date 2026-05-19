@@ -125,6 +125,57 @@ var createDesignFromSpecSchema = json.RawMessage(`{
           "type": "array",
           "items": { "type": "object" }
         },
+        "layoutGrids": {
+          "type": "array",
+          "description": "Layout grids (columns/rows/grid) attached to FRAME nodes. Use for responsive UIs (e.g. 12-column web grid).",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pattern": { "type": "string", "enum": ["COLUMNS", "ROWS", "GRID"] },
+              "alignment": { "type": "string", "enum": ["MIN", "MAX", "CENTER", "STRETCH"], "description": "For COLUMNS/ROWS only." },
+              "count": { "type": "number", "description": "Number of tracks for COLUMNS/ROWS (e.g. 12)." },
+              "gutterSize": { "type": "number", "description": "Spacing between tracks for COLUMNS/ROWS." },
+              "sectionSize": { "type": "number", "description": "Track size in px (COLUMNS/ROWS, or cell size for GRID)." },
+              "offset": { "type": "number", "description": "Outer offset for COLUMNS/ROWS with MIN/MAX/CENTER alignment." },
+              "color": { "type": "string", "description": "Grid colour as hex (default semi-transparent blue)." },
+              "opacity": { "type": "number", "description": "Optional alpha override." },
+              "visible": { "type": "boolean" }
+            }
+          }
+        },
+        "textAutoResize": {
+          "type": "string",
+          "enum": ["NONE", "WIDTH", "HEIGHT", "WIDTH_AND_HEIGHT", "TRUNCATE"],
+          "description": "Auto-resize behaviour for TEXT nodes. Use TRUNCATE with maxLines to clip overflow."
+        },
+        "textTruncation": {
+          "type": "string",
+          "enum": ["DISABLED", "ENDING"],
+          "description": "Whether to clip overflowing text with an ellipsis (TEXT nodes)."
+        },
+        "maxLines": { "type": "number", "description": "Maximum lines before truncation (TEXT nodes). Requires textTruncation = ENDING." },
+        "strokeAlign": {
+          "type": "string",
+          "enum": ["INSIDE", "OUTSIDE", "CENTER"],
+          "description": "Where the stroke sits relative to the shape edge."
+        },
+        "strokeCap": {
+          "type": "string",
+          "enum": ["NONE", "ROUND", "SQUARE", "ARROW_LINES", "ARROW_EQUILATERAL"]
+        },
+        "strokeJoin": {
+          "type": "string",
+          "enum": ["MITER", "BEVEL", "ROUND"]
+        },
+        "dashPattern": {
+          "type": "array",
+          "items": { "type": "number" },
+          "description": "Dash pattern e.g. [4, 2] for 4-on/2-off dashes."
+        },
+        "strokeWeightTop": { "type": "number" },
+        "strokeWeightRight": { "type": "number" },
+        "strokeWeightBottom": { "type": "number" },
+        "strokeWeightLeft": { "type": "number" },
         "children": {
           "type": "array",
           "items": {
@@ -139,7 +190,7 @@ var createDesignFromSpecSchema = json.RawMessage(`{
 
 func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 	s.AddTool(mcp.NewToolWithRawSchema("create_design_from_spec",
-		"Create a complete Figma screen or component tree from a structured design spec in one request. Supports frames, shapes, text, images, sections, instances, auto-layout, fills, strokes, effects, and optional PNG preview.",
+		"Create a complete Figma screen or component tree from a structured design spec in one request. Supports frames (with optional layoutGrids for column/row responsive layouts), shapes, text (with textAutoResize/maxLines), images, sections, instances, auto-layout, fills, advanced strokes (alignment/dash/per-side weights), effects, layoutChild sizing (HUG/FILL/FIXED), and optional PNG preview.",
 		createDesignFromSpecSchema,
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		params := req.GetArguments()

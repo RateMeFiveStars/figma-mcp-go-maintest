@@ -1,5 +1,16 @@
 import { getBounds } from "./serializers";
-import { makeSolidPaint, makeGradientPaint, getParentNode, base64ToBytes, applyAutoLayout, applyTextProperties } from "./write-helpers";
+import {
+  makeSolidPaint,
+  makeGradientPaint,
+  getParentNode,
+  base64ToBytes,
+  applyAutoLayout,
+  applyTextProperties,
+  applyLayoutChildProps,
+  buildLayoutGrids,
+  applyStrokeAdvanced,
+  applyTextResize,
+} from "./write-helpers";
 import { loadFontWithFallback } from "./fonts";
 
 type DesignSpecContext = {
@@ -65,6 +76,7 @@ const applyPaints = async (node: any, spec: any) => {
   if (spec.strokeWeight != null && "strokeWeight" in node) {
     node.strokeWeight = Number(spec.strokeWeight);
   }
+  applyStrokeAdvanced(node, spec);
 };
 
 const applyNodeProperties = (node: any, spec: any) => {
@@ -82,10 +94,7 @@ const applyNodeProperties = (node: any, spec: any) => {
 };
 
 const applyLayoutChild = (node: any, spec: any) => {
-  const layoutChild = spec.layoutChild || {};
-  for (const [key, value] of Object.entries(layoutChild)) {
-    if (key in node) (node as any)[key] = value;
-  }
+  applyLayoutChildProps(node, spec.layoutChild);
 };
 
 const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> => {
@@ -95,6 +104,17 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
       resizeNode(frame, spec, 100, 100);
       await applyNodeProperties(frame, spec);
       applyAutoLayout(frame, spec.layout || spec);
+      if (Array.isArray(spec.layoutGrids) && spec.layoutGrids.length > 0) {
+        try {
+          frame.layoutGrids = buildLayoutGrids(spec.layoutGrids);
+        } catch (e) {
+          ctx.warnings.push(
+            `Failed to apply layoutGrids on ${frame.name || frame.id}: ${
+              e instanceof Error ? e.message : String(e)
+            }`
+          );
+        }
+      }
       return frame;
     }
 
@@ -134,7 +154,8 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
       } else {
         applyTextProperties(textNode, spec);
       }
-      
+      applyTextResize(textNode, spec);
+
       if (font.fallbackUsed && font.message) ctx.warnings.push(font.message);
       return textNode;
     }
