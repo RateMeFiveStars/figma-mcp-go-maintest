@@ -1314,11 +1314,33 @@ func validateDesignSpecNode(path string, node map[string]interface{}) string {
 	if nodeType == "INSTANCE" {
 		componentID, _ := node["componentId"].(string)
 		componentKey, _ := node["componentKey"].(string)
-		if componentID == "" && componentKey == "" {
-			return fmt.Sprintf("%s.componentId or %s.componentKey is required for INSTANCE nodes", path, path)
+		componentRef, _ := node["component"].(string)
+		if componentID == "" && componentKey == "" && componentRef == "" {
+			return fmt.Sprintf("%s.componentId, %s.componentKey, or %s.component (\"@name\") is required for INSTANCE nodes", path, path, path)
 		}
 		if componentID != "" && !ValidNodeID(componentID) {
 			return fmt.Sprintf("%s.componentId must use colon format e.g. 4029:12345, got: %s", path, componentID)
+		}
+		if componentRef != "" && !strings.HasPrefix(componentRef, "@") {
+			return fmt.Sprintf("%s.component must start with '@' to reference a local component by name, got: %s", path, componentRef)
+		}
+		if raw, ok := node["componentProperties"]; ok && raw != nil {
+			if _, ok := raw.(map[string]interface{}); !ok {
+				return fmt.Sprintf("%s.componentProperties must be an object", path)
+			}
+		}
+		if raw, ok := node["overrides"]; ok && raw != nil {
+			if _, ok := raw.(map[string]interface{}); !ok {
+				return fmt.Sprintf("%s.overrides must be an object keyed by child name", path)
+			}
+		}
+	}
+
+	for _, field := range []string{"fillStyleId", "strokeStyleId", "textStyleId", "effectStyleId", "gridStyleId"} {
+		if v, ok := node[field].(string); ok && strings.HasPrefix(v, "@") {
+			if strings.TrimSpace(strings.TrimPrefix(v, "@")) == "" {
+				return fmt.Sprintf("%s.%s reference must include a style name after '@'", path, field)
+			}
 		}
 	}
 

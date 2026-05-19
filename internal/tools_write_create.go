@@ -62,13 +62,13 @@ var createDesignFromSpecSchema = json.RawMessage(`{
         "fontStyle": { "type": "string" },
         "fontSize": { "type": "number" },
         "fillColor": { "type": "string" },
-        "fillStyleId": { "type": "string", "description": "Paint style ID to link to node's fill." },
+        "fillStyleId": { "type": "string", "description": "Paint style ID, or '@name' to reference a local paint style by name (e.g. '@Primary/500')." },
         "fillOpacity": { "type": "number" },
         "strokeColor": { "type": "string" },
-        "strokeStyleId": { "type": "string", "description": "Paint style ID to link to node's stroke." },
+        "strokeStyleId": { "type": "string", "description": "Paint style ID, or '@name' to reference a local paint style by name." },
         "strokeWeight": { "type": "number" },
         "strokeOpacity": { "type": "number" },
-        "textStyleId": { "type": "string", "description": "Text style ID to link to TEXT node." },
+        "textStyleId": { "type": "string", "description": "Text style ID, or '@name' to reference a local text style by name (e.g. '@Body/Regular')." },
         "cornerRadius": { "type": "number" },
         "opacity": { "type": "number" },
         "visible": { "type": "boolean" },
@@ -88,6 +88,18 @@ var createDesignFromSpecSchema = json.RawMessage(`{
         "componentKey": {
           "type": "string",
           "description": "Published component key for INSTANCE nodes."
+        },
+        "component": {
+          "type": "string",
+          "description": "Reference a local component by name with '@' prefix (e.g. '@Button/Primary'). Use this instead of componentId when you only know the component name."
+        },
+        "componentProperties": {
+          "type": "object",
+          "description": "Map of component property name -> value, applied with setProperties() after INSTANCE creation (e.g. {'Label#1': 'Save', 'Variant': 'Primary'})."
+        },
+        "overrides": {
+          "type": "object",
+          "description": "INSTANCE child overrides keyed by child name (or 'name/name' path). Each value is a partial spec (text, fills, visibility, etc.) and may contain nested 'children' overrides."
         },
         "layout": { "type": "object" },
         "layoutChild": { "type": "object" },

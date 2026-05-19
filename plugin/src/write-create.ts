@@ -12,11 +12,43 @@ import {
   applyTextResize,
 } from "./write-helpers";
 import { loadFontWithFallback } from "./fonts";
+import {
+  buildStyleIndex,
+  buildComponentIndex,
+  resolveStyleRef,
+  resolveComponentRef,
+  looksLikeRef,
+  indexInstanceChildren,
+  type StyleIndex,
+  type ComponentIndex,
+} from "./design-refs";
 
 type DesignSpecContext = {
   refMap: Record<string, string>;
   warnings: string[];
   createdCount: number;
+  styleIndex?: StyleIndex;
+  componentIndex?: ComponentIndex;
+};
+
+// Resolve a style reference, mutating the spec in-place so the existing
+// importStyleByKeyAsync code-path keeps working.  Warns when a ref does not
+// match anything in the local library.
+const resolveStyleField = (
+  spec: any,
+  field: string,
+  kind: "PAINT" | "TEXT" | "EFFECT" | "GRID",
+  ctx: DesignSpecContext,
+) => {
+  const value = spec[field];
+  if (!looksLikeRef(value) || !ctx.styleIndex) return;
+  const id = resolveStyleRef(ctx.styleIndex, kind, value);
+  if (id) {
+    spec[field] = id;
+  } else {
+    ctx.warnings.push(`Style ref ${value} did not match any local ${kind} style`);
+    delete spec[field];
+  }
 };
 
 const hasChildren = (node: any): node is ChildrenMixin & BaseNode =>
@@ -48,7 +80,11 @@ const resizeNode = (node: any, spec: any, defaultWidth: number, defaultHeight: n
   }
 };
 
-const applyPaints = async (node: any, spec: any) => {
+const applyPaints = async (node: any, spec: any, ctx?: DesignSpecContext) => {
+  if (ctx) {
+    resolveStyleField(spec, "fillStyleId", "PAINT", ctx);
+    resolveStyleField(spec, "strokeStyleId", "PAINT", ctx);
+  }
   if ("fillStyleId" in node && spec.fillStyleId) {
     try {
       const style = await figma.importStyleByKeyAsync(spec.fillStyleId) || figma.getStyleById(spec.fillStyleId);
@@ -79,7 +115,7 @@ const applyPaints = async (node: any, spec: any) => {
   applyStrokeAdvanced(node, spec);
 };
 
-const applyNodeProperties = (node: any, spec: any) => {
+const applyNodeProperties = (node: any, spec: any, ctx?: DesignSpecContext) => {
   if (spec.name) node.name = spec.name;
   if (spec.x != null && "x" in node) node.x = Number(spec.x);
   if (spec.y != null && "y" in node) node.y = Number(spec.y);
@@ -90,7 +126,7 @@ const applyNodeProperties = (node: any, spec: any) => {
   if (spec.constraints && "constraints" in node) node.constraints = spec.constraints;
   if (Array.isArray(spec.effects) && "effects" in node) node.effects = spec.effects as Effect[];
   // Paints need await now, so we return a promise
-  return applyPaints(node, spec);
+  return applyPaints(node, spec, ctx);
 };
 
 const applyLayoutChild = (node: any, spec: any) => {
@@ -102,7 +138,7 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
     case "FRAME": {
       const frame = figma.createFrame();
       resizeNode(frame, spec, 100, 100);
-      await applyNodeProperties(frame, spec);
+      await applyNodeProperties(frame, spec, ctx);
       applyAutoLayout(frame, spec.layout || spec);
       if (Array.isArray(spec.layoutGrids) && spec.layoutGrids.length > 0) {
         try {
@@ -121,14 +157,14 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
     case "RECTANGLE": {
       const rect = figma.createRectangle();
       resizeNode(rect, spec, 100, 100);
-      await applyNodeProperties(rect, spec);
+      await applyNodeProperties(rect, spec, ctx);
       return rect;
     }
 
     case "ELLIPSE": {
       const ellipse = figma.createEllipse();
       resizeNode(ellipse, spec, 100, 100);
-      await applyNodeProperties(ellipse, spec);
+      await applyNodeProperties(ellipse, spec, ctx);
       return ellipse;
     }
 
@@ -141,8 +177,9 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
       if (spec.width != null || spec.height != null) {
         resizeNode(textNode, spec, textNode.width || 100, textNode.height || 24);
       }
-      await applyNodeProperties(textNode, spec);
-      
+      await applyNodeProperties(textNode, spec, ctx);
+      resolveStyleField(spec, "textStyleId", "TEXT", ctx);
+
       if (spec.textStyleId) {
         try {
           const style = await figma.importStyleByKeyAsync(spec.textStyleId) || figma.getStyleById(spec.textStyleId);
@@ -163,7 +200,7 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
     case "LINE": {
       const line = figma.createLine();
       if (spec.width != null) line.resize(Number(spec.width), 0);
-      await applyNodeProperties(line, spec);
+      await applyNodeProperties(line, spec, ctx);
       return line;
     }
 
@@ -173,7 +210,7 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
       const rect = figma.createRectangle();
       resizeNode(rect, spec, 200, 200);
       rect.fills = [{ type: "IMAGE", imageHash: image.hash, scaleMode: spec.scaleMode || "FILL" }];
-      await applyNodeProperties(rect, spec);
+      await applyNodeProperties(rect, spec, ctx);
       return rect;
     }
 
@@ -183,15 +220,38 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
         component = await (figma as any).importComponentByKeyAsync(spec.componentKey);
       } else if (spec.componentId) {
         component = await figma.getNodeByIdAsync(spec.componentId);
+      } else if (looksLikeRef(spec.component) && ctx.componentIndex) {
+        component = resolveComponentRef(ctx.componentIndex, spec.component);
+        if (!component) {
+          ctx.warnings.push(`Component ref ${spec.component} did not match any local component`);
+        }
       }
       if (!component || typeof component.createInstance !== "function") {
-        throw new Error("INSTANCE nodes require a valid componentId or componentKey");
+        throw new Error(
+          "INSTANCE nodes require a valid componentId, componentKey, or @name component reference"
+        );
       }
       const instance = component.createInstance();
       if (spec.width != null || spec.height != null) {
         resizeNode(instance, spec, instance.width || 100, instance.height || 100);
       }
-      await applyNodeProperties(instance, spec);
+      await applyNodeProperties(instance, spec, ctx);
+
+      if (spec.componentProperties && typeof instance.setProperties === "function") {
+        try {
+          instance.setProperties(spec.componentProperties);
+        } catch (e) {
+          ctx.warnings.push(
+            `Failed to apply componentProperties on ${instance.name || instance.id}: ${
+              e instanceof Error ? e.message : String(e)
+            }`
+          );
+        }
+      }
+
+      if (spec.overrides && typeof spec.overrides === "object") {
+        await applyInstanceOverrides(instance, spec.overrides, ctx);
+      }
       return instance;
     }
 
@@ -200,12 +260,58 @@ const createSceneNode = async (spec: any, ctx: DesignSpecContext): Promise<any> 
       if (spec.width != null || spec.height != null) {
         resizeNode(section, spec, section.width || 200, section.height || 200);
       }
-      applyNodeProperties(section, spec);
+      applyNodeProperties(section, spec, ctx);
       return section;
     }
 
     default:
       throw new Error(`Unsupported design spec node type: ${spec.type}`);
+  }
+};
+
+// Walk a freshly created INSTANCE subtree and apply spec overrides keyed by
+// child name (or "name/name" path).  Each override is a partial design-spec
+// node — only its leaf properties are applied, NOT its `type` (an instance
+// child cannot be retyped).  Children of the override are recursed into
+// matching child nodes.
+const applyInstanceOverrides = async (
+  instance: any,
+  overrides: Record<string, any>,
+  ctx: DesignSpecContext,
+) => {
+  const index = indexInstanceChildren(instance);
+  for (const [key, override] of Object.entries(overrides)) {
+    if (!override || typeof override !== "object") continue;
+    const child = index.get(
+      key.replace(/^@/, "").trim().toLowerCase().replace(/\s+/g, " "),
+    );
+    if (!child) {
+      ctx.warnings.push(`Override target '${key}' did not match any child of instance ${instance.name}`);
+      continue;
+    }
+    // TEXT overrides need the font loaded before changing characters.
+    if (child.type === "TEXT" && override.text != null) {
+      const fontName = (child as TextNode).fontName;
+      const wantFamily =
+        override.fontFamily ||
+        (fontName !== figma.mixed ? fontName.family : "Inter");
+      const wantStyle =
+        override.fontStyle ||
+        (fontName !== figma.mixed ? fontName.style : "Regular");
+      const font = await loadFontWithFallback(wantFamily, wantStyle);
+      if (override.fontFamily || override.fontStyle) (child as TextNode).fontName = font.fontName;
+      (child as TextNode).characters = String(override.text);
+      if (font.fallbackUsed && font.message) ctx.warnings.push(font.message);
+    }
+    if (child.type === "TEXT") applyTextProperties(child as TextNode, override);
+    if (override.visible != null && "visible" in child) (child as any).visible = Boolean(override.visible);
+    if (override.opacity != null && "opacity" in child) (child as any).opacity = Number(override.opacity);
+    await applyPaints(child, override, ctx);
+    applyStrokeAdvanced(child, override);
+    applyLayoutChildProps(child, override.layoutChild);
+    if (override.children && typeof override.children === "object" && !Array.isArray(override.children)) {
+      await applyInstanceOverrides(child, override.children as Record<string, any>, ctx);
+    }
   }
 };
 
@@ -246,7 +352,13 @@ export const handleWriteCreateRequest = async (request: any) => {
         removeDirectChildByName(parent, p.root.name);
       }
 
-      const ctx: DesignSpecContext = { refMap: {}, warnings: [], createdCount: 0 };
+      const ctx: DesignSpecContext = {
+        refMap: {},
+        warnings: [],
+        createdCount: 0,
+        styleIndex: await buildStyleIndex(),
+        componentIndex: await buildComponentIndex(),
+      };
       const root = await createNodeFromSpec(p.root, parent, ctx);
 
       if (p.selectRoot && "selection" in figma.currentPage) {

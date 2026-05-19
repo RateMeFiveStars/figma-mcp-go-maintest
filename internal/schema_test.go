@@ -1663,3 +1663,74 @@ func TestValidateRPC_CreateDesignFromSpec_NewFields(t *testing.T) {
 		t.Errorf("unexpected error: %s", msg)
 	}
 }
+
+func TestValidateRPC_CreateDesignFromSpec_InstanceRefs(t *testing.T) {
+	// INSTANCE node now accepts componentId, componentKey, or component (@name).
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type": "INSTANCE",
+		},
+	}); msg == "" {
+		t.Error("expected error when no component reference is given for INSTANCE")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":      "INSTANCE",
+			"component": "Button", // missing @ prefix
+		},
+	}); msg == "" {
+		t.Error("expected error when component ref omits the @ prefix")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":               "INSTANCE",
+			"component":          "@Button/Primary",
+			"componentProperties": []interface{}{"oops"},
+		},
+	}); msg == "" {
+		t.Error("expected error when componentProperties is not an object")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":      "INSTANCE",
+			"component": "@Button/Primary",
+			"overrides": "oops",
+		},
+	}); msg == "" {
+		t.Error("expected error when overrides is not an object")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":               "INSTANCE",
+			"component":          "@Button/Primary",
+			"componentProperties": map[string]interface{}{"Label": "Save"},
+			"overrides": map[string]interface{}{
+				"Label": map[string]interface{}{"text": "Save"},
+			},
+		},
+	}); msg != "" {
+		t.Errorf("unexpected error for valid INSTANCE spec: %s", msg)
+	}
+}
+
+func TestValidateRPC_CreateDesignFromSpec_StyleRefs(t *testing.T) {
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":         "RECTANGLE",
+			"fillStyleId":  "@",
+		},
+	}); msg == "" {
+		t.Error("expected error for empty @ style reference")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":          "TEXT",
+			"text":          "hello",
+			"textStyleId":   "@Body/Regular",
+			"fillStyleId":   "@Primary/500",
+			"strokeStyleId": "@Primary/700",
+		},
+	}); msg != "" {
+		t.Errorf("unexpected error for valid @-style references: %s", msg)
+	}
+}
