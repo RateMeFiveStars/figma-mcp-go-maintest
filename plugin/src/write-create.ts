@@ -24,6 +24,12 @@ import {
 } from "./design-refs";
 import { applySmartDefaults } from "./smart-defaults";
 import { lintTree } from "./lint-engine";
+import { expandTemplate, TEMPLATE_NAMES } from "./templates";
+import {
+  installDefaultDesignSystem,
+  listDefaultDesignSystem,
+  uninstallDefaultDesignSystem,
+} from "./design-system";
 
 type DesignSpecContext = {
   refMap: Record<string, string>;
@@ -433,6 +439,75 @@ export const handleWriteCreateRequest = async (request: any) => {
           ...(preview ? { preview } : {}),
           ...(verification ? { verification } : {}),
         },
+      };
+    }
+
+    case "create_from_template": {
+      const p = request.params || {};
+      if (!p.template || typeof p.template !== "string") {
+        throw new Error(
+          `template is required. Available: ${TEMPLATE_NAMES.join(", ")}.`,
+        );
+      }
+      const expanded = expandTemplate(p.template, p.props || {});
+      // Reuse the full create_design_from_spec pipeline so smart defaults,
+      // verify mode, @Name refs, and lint all keep working — just forward the
+      // expanded spec and any caller-supplied flags.
+      const forwarded: any = {
+        ...request,
+        type: "create_design_from_spec",
+        params: {
+          parentId: p.parentId,
+          mode: p.mode,
+          selectRoot: p.selectRoot,
+          scrollToRoot: p.scrollToRoot,
+          preview: p.preview,
+          verify: p.verify,
+          smartDefaults: p.smartDefaults,
+          smartDefaultsOptions: p.smartDefaultsOptions,
+          root: expanded.spec,
+        },
+      };
+      const result = await handleWriteCreateRequest(forwarded);
+      if (!result) return result;
+      return {
+        ...result,
+        type: request.type,
+        data: {
+          ...result.data,
+          template: p.template,
+          templateNotes: expanded.notes,
+        },
+      };
+    }
+
+    case "install_default_design_system": {
+      const p = request.params || {};
+      const report = await installDefaultDesignSystem({ namespace: p.namespace });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: report,
+      };
+    }
+
+    case "list_default_design_system": {
+      const p = request.params || {};
+      const report = await listDefaultDesignSystem({ namespace: p.namespace });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: report,
+      };
+    }
+
+    case "uninstall_default_design_system": {
+      const p = request.params || {};
+      const report = await uninstallDefaultDesignSystem({ namespace: p.namespace });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: report,
       };
     }
 

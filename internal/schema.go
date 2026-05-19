@@ -112,6 +112,66 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "create_from_template":
+		raw, ok := params["template"]
+		if !ok || raw == nil {
+			return "template is required"
+		}
+		s, ok := raw.(string)
+		if !ok || s == "" {
+			return "template must be a non-empty string"
+		}
+		validTemplates := map[string]bool{
+			"button":        true,
+			"card":          true,
+			"nav-bar":       true,
+			"form-field":    true,
+			"list-item":     true,
+			"modal-dialog":  true,
+			"hero-section":  true,
+			"feature-grid":  true,
+		}
+		if !validTemplates[s] {
+			return fmt.Sprintf("unknown template %q. Available: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid", s)
+		}
+		if raw, ok := params["props"]; ok && raw != nil {
+			if _, ok := raw.(map[string]interface{}); !ok {
+				return "props must be an object"
+			}
+		}
+		if raw, ok := params["parentId"]; ok && raw != nil {
+			s, ok := raw.(string)
+			if !ok {
+				return "parentId must be a string"
+			}
+			if s != "" && !ValidNodeID(s) {
+				return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+		if raw, ok := params["smartDefaults"]; ok && raw != nil {
+			if _, ok := raw.(bool); !ok {
+				return "smartDefaults must be a boolean"
+			}
+		}
+		if raw, ok := params["verify"]; ok && raw != nil {
+			if _, ok := raw.(bool); !ok {
+				return "verify must be a boolean"
+			}
+		}
+
+	case "install_default_design_system",
+		"list_default_design_system",
+		"uninstall_default_design_system":
+		if raw, ok := params["namespace"]; ok && raw != nil {
+			s, ok := raw.(string)
+			if !ok {
+				return "namespace must be a string"
+			}
+			if strings.Contains(s, "/") {
+				return "namespace must not contain '/' (it is used as a path separator)"
+			}
+		}
+
 	case "get_nodes_info":
 		if len(nodeIDs) == 0 {
 			return "nodeIds is required and must not be empty"

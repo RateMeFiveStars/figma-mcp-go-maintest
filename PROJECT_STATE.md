@@ -205,3 +205,42 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   groups (`TestValidateRPC_GetActivityLog`,
   `TestValidateRPC_AuditDesignState`). Existing
   `TestToolSchemas_AllToolsRegistered` updated to 88.
+
+### PR6 — Code templates + default design system bootstrap (2026-05-19)
+
+- New plugin module `plugin/src/templates.ts` — pure functions that
+  expand `{ template, props }` into a `create_design_from_spec` tree
+  for 8 common UI atoms / sections: `button`, `card`, `nav-bar`,
+  `form-field`, `list-item`, `modal-dialog`, `hero-section`,
+  `feature-grid`. Every TEXT child uses Inter so smart-defaults +
+  fallback stays consistent, and every container uses auto-layout so
+  the linter is happy out of the box.
+- New plugin module `plugin/src/design-system.ts` — Lop 2 bootstrap.
+  `installDefaultDesignSystem({ namespace? = "Devin" })` seeds:
+  15 paint styles (Primary, Surface, Text, Border, Status),
+  9 text styles (Display/Heading/Body/Caption/Code),
+  3 effect styles (Card / Modal shadow, Focus glow),
+  3 grid styles (12 col web, 4 col mobile, 8pt baseline),
+  7 component atoms (Button Primary/Secondary/Ghost, Input, Card,
+  Avatar, Tag), and a `Tokens` variable collection with Light + Dark
+  modes (6 color variables). Re-running returns existing IDs instead
+  of duplicating — fully idempotent. List + uninstall helpers operate
+  strictly on the namespace prefix so user-authored items are safe.
+- Four new MCP tools:
+  - `create_from_template({ template, props, parentId?, mode?, verify?,
+    smartDefaults?, ... })` — internally forwards to
+    `create_design_from_spec` so verify/lint/@Name resolution all
+    keep working unchanged.
+  - `install_default_design_system({ namespace? })`
+  - `list_default_design_system({ namespace? })`
+  - `uninstall_default_design_system({ namespace? })`
+- Schema validation in `internal/schema.go` covers all four tools
+  (whitelist of template names; namespace must not contain `/`).
+- `complex_ui_workflow` prompt now points STEP 2 at
+  `install_default_design_system` and STEP 4 at `create_from_template`
+  for token-cheap atom creation.
+- Tool count: 88 -> 92. `TestToolSchemas_AllToolsRegistered`
+  bumped to 92. New Go test groups: `TestValidateRPC_CreateFromTemplate`,
+  `TestValidateRPC_DefaultDesignSystem`.
+- Plugin tests: 11 new template cases + 7 new design-system cases =
+  18 new Vitest tests. Full suite: 320 passed.

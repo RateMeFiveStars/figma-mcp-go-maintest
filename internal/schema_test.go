@@ -1876,3 +1876,62 @@ func TestValidateRPC_AuditDesignState(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateRPC_CreateFromTemplate(t *testing.T) {
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing template", params: map[string]interface{}{}, wantErr: true},
+		{name: "empty template", params: map[string]interface{}{"template": ""}, wantErr: true},
+		{name: "unknown template", params: map[string]interface{}{"template": "spaceship"}, wantErr: true},
+		{name: "valid button", params: map[string]interface{}{"template": "button"}, wantErr: false},
+		{name: "valid card", params: map[string]interface{}{"template": "card"}, wantErr: false},
+		{name: "valid hero-section", params: map[string]interface{}{"template": "hero-section"}, wantErr: false},
+		{name: "valid feature-grid", params: map[string]interface{}{"template": "feature-grid"}, wantErr: false},
+		{name: "props wrong type", params: map[string]interface{}{"template": "card", "props": "not an object"}, wantErr: true},
+		{name: "valid props", params: map[string]interface{}{"template": "card", "props": map[string]interface{}{"title": "Hi"}}, wantErr: false},
+		{name: "bad parentId", params: map[string]interface{}{"template": "card", "parentId": "not-a-colon"}, wantErr: true},
+		{name: "smartDefaults wrong type", params: map[string]interface{}{"template": "card", "smartDefaults": "yes"}, wantErr: true},
+		{name: "verify wrong type", params: map[string]interface{}{"template": "card", "verify": 1.0}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("create_from_template", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error, got none")
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("expected no error, got %s", msg)
+			}
+		})
+	}
+}
+
+func TestValidateRPC_DefaultDesignSystem(t *testing.T) {
+	cases := []struct {
+		name    string
+		tool    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "install empty ok", tool: "install_default_design_system", params: map[string]interface{}{}, wantErr: false},
+		{name: "list empty ok", tool: "list_default_design_system", params: map[string]interface{}{}, wantErr: false},
+		{name: "uninstall empty ok", tool: "uninstall_default_design_system", params: map[string]interface{}{}, wantErr: false},
+		{name: "valid namespace", tool: "install_default_design_system", params: map[string]interface{}{"namespace": "MyTeam"}, wantErr: false},
+		{name: "namespace with slash", tool: "install_default_design_system", params: map[string]interface{}{"namespace": "My/Team"}, wantErr: true},
+		{name: "namespace wrong type", tool: "list_default_design_system", params: map[string]interface{}{"namespace": 5.0}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC(tc.tool, nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error, got none")
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("expected no error, got %s", msg)
+			}
+		})
+	}
+}
