@@ -47,6 +47,135 @@ export const applyAutoLayout = (frame: FrameNode, p: any) => {
   }
 };
 
+// Apply layout-child properties to a node that lives inside an auto-layout
+// parent.  Includes per-axis sizing (HUG/FILL/FIXED) introduced in newer
+// Figma APIs, mapping directly onto layoutSizingHorizontal/Vertical.
+export const applyLayoutChildProps = (node: any, props: any) => {
+  if (!props) return;
+  for (const key of [
+    "layoutGrow",
+    "layoutAlign",
+    "layoutPositioning",
+    "layoutSizingHorizontal",
+    "layoutSizingVertical",
+  ]) {
+    if (props[key] !== undefined && key in node) {
+      try {
+        (node as any)[key] = props[key];
+      } catch (e) {
+        // Sizing setters throw when the parent is not auto-layout; that's
+        // expected and we want it to silently no-op rather than fail the batch.
+      }
+    }
+  }
+};
+
+// Convert spec layoutGrids array (subset of Figma's LayoutGrid type) to
+// concrete Figma LayoutGrid objects.  Accepts hex strings or {r,g,b,a}
+// colors and provides sane defaults so AI specs can be terse.
+export const buildLayoutGrids = (grids: any[]): LayoutGrid[] => {
+  if (!Array.isArray(grids)) return [];
+  return grids.map((g: any) => {
+    const pattern = g.pattern || "GRID";
+    const visible = g.visible !== false;
+    const colorInput = g.color || "#0099FF";
+    const { r, g: gg, b, a } =
+      typeof colorInput === "string" ? hexToRgb(colorInput) : colorInput;
+    // Default to a faint 10% overlay so the grid stays unobtrusive unless the
+    // caller explicitly asks for a different opacity (or passes an object
+    // color with an explicit alpha < 1).
+    const opacity =
+      g.opacity != null
+        ? Number(g.opacity)
+        : typeof colorInput !== "string" && a != null && a < 1
+        ? a
+        : 0.1;
+    const color = { r, g: gg, b, a: opacity };
+    if (pattern === "GRID") {
+      return {
+        pattern: "GRID",
+        sectionSize: g.sectionSize != null ? Number(g.sectionSize) : 8,
+        visible,
+        color,
+      } as LayoutGrid;
+    }
+    return {
+      pattern,
+      alignment: g.alignment || "STRETCH",
+      gutterSize: g.gutterSize != null ? Number(g.gutterSize) : 20,
+      count: g.count != null ? Number(g.count) : 12,
+      sectionSize: g.sectionSize != null ? Number(g.sectionSize) : undefined,
+      offset: g.offset != null ? Number(g.offset) : 0,
+      visible,
+      color,
+    } as LayoutGrid;
+  });
+};
+
+// Apply advanced stroke properties (alignment, dash pattern, per-side
+// weights, joins/caps) to any node that exposes the matching mixins.
+export const applyStrokeAdvanced = (node: any, spec: any) => {
+  if (!spec) return;
+  if (spec.strokeAlign != null && "strokeAlign" in node) {
+    node.strokeAlign = spec.strokeAlign;
+  }
+  if (spec.strokeJoin != null && "strokeJoin" in node) {
+    node.strokeJoin = spec.strokeJoin;
+  }
+  if (spec.strokeCap != null && "strokeCap" in node) {
+    node.strokeCap = spec.strokeCap;
+  }
+  if (Array.isArray(spec.dashPattern) && "dashPattern" in node) {
+    node.dashPattern = spec.dashPattern.map((v: any) => Number(v));
+  }
+  // Figma exposes per-side stroke weights as strokeTopWeight, etc.
+  const sideMap: Record<string, string> = {
+    Top: "strokeTopWeight",
+    Right: "strokeRightWeight",
+    Bottom: "strokeBottomWeight",
+    Left: "strokeLeftWeight",
+  };
+  for (const side of Object.keys(sideMap)) {
+    const key = `strokeWeight${side}`;
+    if (spec[key] != null) {
+      const apiKey = sideMap[side];
+      if (apiKey in node) {
+        try {
+          node[apiKey] = Number(spec[key]);
+        } catch (e) {
+          /* ignore */
+        }
+      }
+    }
+  }
+};
+
+// Apply text-resize behaviour and line clamping to a text node.
+export const applyTextResize = (node: TextNode, spec: any) => {
+  if (!spec) return;
+  if (spec.textAutoResize != null) {
+    try {
+      node.textAutoResize = spec.textAutoResize;
+    } catch (e) {
+      /* ignore unsupported value */
+    }
+  }
+  if (spec.textTruncation != null && "textTruncation" in node) {
+    try {
+      (node as any).textTruncation = spec.textTruncation;
+    } catch (e) {
+      /* ignore */
+    }
+  }
+  if (spec.maxLines != null && "maxLines" in node) {
+    try {
+      (node as any).maxLines = Number(spec.maxLines);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+};
+
 export const parseGradientStops = (stops: any[]): ColorStop[] =>
   stops.map((s: any) => {
     const { r, g, b, a } = typeof s.color === "string" ? hexToRgb(s.color) : s.color;

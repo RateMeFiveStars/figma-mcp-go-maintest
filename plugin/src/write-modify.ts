@@ -5,6 +5,10 @@ import {
   getParentNode,
   applyAutoLayout,
   applyTextProperties,
+  applyLayoutChildProps,
+  buildLayoutGrids,
+  applyStrokeAdvanced,
+  applyTextResize,
 } from "./write-helpers";
 import { loadFontWithFallback } from "./fonts";
 import { writeAIState } from "./ai-state";
@@ -696,6 +700,106 @@ export const handleWriteModifyRequest = async (request: any) => {
         type: request.type,
         requestId: request.requestId,
         data: { replaced: successCount, results },
+      };
+    }
+
+    case "set_layout_grids": {
+      const p = request.params || {};
+      const nodeId = request.nodeIds && request.nodeIds[0];
+      if (!nodeId) throw new Error("nodeId is required");
+      const node = await figma.getNodeByIdAsync(nodeId);
+      if (!node) throw new Error(`Node not found: ${nodeId}`);
+      if (node.type !== "FRAME" && node.type !== "COMPONENT" && node.type !== "COMPONENT_SET") {
+        throw new Error(
+          `set_layout_grids only supports FRAME, COMPONENT, or COMPONENT_SET, got ${node.type}`
+        );
+      }
+      const grids = Array.isArray(p.grids) ? p.grids : [];
+      (node as FrameNode).layoutGrids = buildLayoutGrids(grids);
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: { id: node.id, applied: (node as FrameNode).layoutGrids.length },
+      };
+    }
+
+    case "set_layout_sizing": {
+      const p = request.params || {};
+      const ids: string[] = Array.isArray(request.nodeIds) ? request.nodeIds : [];
+      const updated: string[] = [];
+      const skipped: { id: string; reason: string }[] = [];
+      for (const id of ids) {
+        const node = await figma.getNodeByIdAsync(id);
+        if (!node) {
+          skipped.push({ id, reason: "not found" });
+          continue;
+        }
+        const parent: any = (node as any).parent;
+        if (!parent || parent.layoutMode === undefined || parent.layoutMode === "NONE") {
+          skipped.push({ id, reason: "parent is not auto-layout" });
+          continue;
+        }
+        applyLayoutChildProps(node, {
+          layoutSizingHorizontal: p.horizontal,
+          layoutSizingVertical: p.vertical,
+        });
+        updated.push(id);
+      }
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: { updated, skipped },
+      };
+    }
+
+    case "set_text_resize": {
+      const p = request.params || {};
+      const ids: string[] = Array.isArray(request.nodeIds) ? request.nodeIds : [];
+      const updated: string[] = [];
+      const skipped: { id: string; reason: string }[] = [];
+      for (const id of ids) {
+        const node = await figma.getNodeByIdAsync(id);
+        if (!node) {
+          skipped.push({ id, reason: "not found" });
+          continue;
+        }
+        if (node.type !== "TEXT") {
+          skipped.push({ id, reason: `expected TEXT, got ${node.type}` });
+          continue;
+        }
+        // Load font before mutating text properties.
+        const fontName = (node as TextNode).fontName;
+        if (fontName !== figma.mixed) {
+          await loadFontWithFallback(fontName.family, fontName.style);
+        }
+        applyTextResize(node as TextNode, p);
+        updated.push(id);
+      }
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: { updated, skipped },
+      };
+    }
+
+    case "set_strokes_advanced": {
+      const p = request.params || {};
+      const ids: string[] = Array.isArray(request.nodeIds) ? request.nodeIds : [];
+      const updated: string[] = [];
+      const skipped: { id: string; reason: string }[] = [];
+      for (const id of ids) {
+        const node = await figma.getNodeByIdAsync(id);
+        if (!node) {
+          skipped.push({ id, reason: "not found" });
+          continue;
+        }
+        applyStrokeAdvanced(node, p);
+        updated.push(id);
+      }
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: { updated, skipped },
       };
     }
 

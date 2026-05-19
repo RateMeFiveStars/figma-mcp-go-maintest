@@ -924,6 +924,117 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 				return "color is required for PAINT type"
 			}
 		}
+
+	case "set_layout_grids":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+		if msg := validateLayoutGrids("set_layout_grids", params["grids"]); msg != "" {
+			return msg
+		}
+
+	case "set_layout_sizing":
+		if len(nodeIDs) == 0 {
+			return "nodeIds is required"
+		}
+		for _, id := range nodeIDs {
+			if !ValidNodeID(id) {
+				return fmt.Sprintf("invalid nodeId: %s — must use colon format e.g. 4029:12345", id)
+			}
+		}
+		h, _ := params["horizontal"].(string)
+		v, _ := params["vertical"].(string)
+		if h == "" && v == "" {
+			return "at least one of horizontal or vertical sizing is required"
+		}
+		if h != "" && !validLayoutSizing(h) {
+			return fmt.Sprintf("horizontal must be HUG, FILL, or FIXED, got: %s", h)
+		}
+		if v != "" && !validLayoutSizing(v) {
+			return fmt.Sprintf("vertical must be HUG, FILL, or FIXED, got: %s", v)
+		}
+
+	case "set_text_resize":
+		if len(nodeIDs) == 0 {
+			return "nodeIds is required"
+		}
+		for _, id := range nodeIDs {
+			if !ValidNodeID(id) {
+				return fmt.Sprintf("invalid nodeId: %s — must use colon format e.g. 4029:12345", id)
+			}
+		}
+		if v, ok := params["textAutoResize"].(string); ok && v != "" {
+			switch v {
+			case "NONE", "WIDTH", "HEIGHT", "WIDTH_AND_HEIGHT", "TRUNCATE":
+			default:
+				return fmt.Sprintf("textAutoResize must be NONE, WIDTH, HEIGHT, WIDTH_AND_HEIGHT, or TRUNCATE, got: %s", v)
+			}
+		}
+		if v, ok := params["textTruncation"].(string); ok && v != "" {
+			switch v {
+			case "DISABLED", "ENDING":
+			default:
+				return fmt.Sprintf("textTruncation must be DISABLED or ENDING, got: %s", v)
+			}
+		}
+		if ml, ok := params["maxLines"].(float64); ok && ml < 1 {
+			return "maxLines must be >= 1"
+		}
+
+	case "set_strokes_advanced":
+		if len(nodeIDs) == 0 {
+			return "nodeIds is required"
+		}
+		for _, id := range nodeIDs {
+			if !ValidNodeID(id) {
+				return fmt.Sprintf("invalid nodeId: %s — must use colon format e.g. 4029:12345", id)
+			}
+		}
+		if v, ok := params["strokeAlign"].(string); ok && v != "" {
+			switch v {
+			case "INSIDE", "OUTSIDE", "CENTER":
+			default:
+				return fmt.Sprintf("strokeAlign must be INSIDE, OUTSIDE, or CENTER, got: %s", v)
+			}
+		}
+		if v, ok := params["strokeCap"].(string); ok && v != "" {
+			switch v {
+			case "NONE", "ROUND", "SQUARE", "ARROW_LINES", "ARROW_EQUILATERAL":
+			default:
+				return fmt.Sprintf("strokeCap must be NONE, ROUND, SQUARE, ARROW_LINES, or ARROW_EQUILATERAL, got: %s", v)
+			}
+		}
+		if v, ok := params["strokeJoin"].(string); ok && v != "" {
+			switch v {
+			case "MITER", "BEVEL", "ROUND":
+			default:
+				return fmt.Sprintf("strokeJoin must be MITER, BEVEL, or ROUND, got: %s", v)
+			}
+		}
+		if dp, ok := params["dashPattern"]; ok {
+			arr, ok := dp.([]interface{})
+			if !ok {
+				return "dashPattern must be an array of numbers"
+			}
+			for i, v := range arr {
+				if _, ok := v.(float64); !ok {
+					return fmt.Sprintf("dashPattern[%d] must be a number", i)
+				}
+			}
+		}
+		hasAny := false
+		for _, k := range []string{"strokeAlign", "strokeCap", "strokeJoin", "dashPattern", "strokeWeightTop", "strokeWeightRight", "strokeWeightBottom", "strokeWeightLeft"} {
+			if _, ok := params[k]; ok {
+				hasAny = true
+				break
+			}
+		}
+		if !hasAny {
+			return "at least one stroke property is required (strokeAlign, strokeCap, strokeJoin, dashPattern, or per-side strokeWeight)"
+		}
 	}
 
 	return ""
@@ -982,6 +1093,91 @@ func validateActionType(idx int, action map[string]any) string {
 	case "URL":
 		if url, _ := action["url"].(string); url == "" {
 			return fmt.Sprintf("reactions[%d].action.url is required for URL", idx)
+		}
+	}
+	return ""
+}
+
+// validLayoutSizing reports whether v is a valid per-axis layout sizing mode.
+func validLayoutSizing(v string) bool {
+	switch v {
+	case "HUG", "FILL", "FIXED":
+		return true
+	}
+	return false
+}
+
+// validateLayoutChildProps validates the optional layoutChild block embedded
+// in a design-spec node.  Empty/missing layoutChild is a no-op.
+func validateLayoutChildProps(path string, raw interface{}) string {
+	if raw == nil {
+		return ""
+	}
+	lc, ok := raw.(map[string]interface{})
+	if !ok {
+		return fmt.Sprintf("%s.layoutChild must be an object", path)
+	}
+	if v, ok := lc["layoutSizingHorizontal"].(string); ok && v != "" && !validLayoutSizing(v) {
+		return fmt.Sprintf("%s.layoutChild.layoutSizingHorizontal must be HUG, FILL, or FIXED, got: %s", path, v)
+	}
+	if v, ok := lc["layoutSizingVertical"].(string); ok && v != "" && !validLayoutSizing(v) {
+		return fmt.Sprintf("%s.layoutChild.layoutSizingVertical must be HUG, FILL, or FIXED, got: %s", path, v)
+	}
+	if v, ok := lc["layoutAlign"].(string); ok && v != "" {
+		switch v {
+		case "MIN", "CENTER", "MAX", "STRETCH", "INHERIT":
+		default:
+			return fmt.Sprintf("%s.layoutChild.layoutAlign must be MIN, CENTER, MAX, STRETCH, or INHERIT, got: %s", path, v)
+		}
+	}
+	if v, ok := lc["layoutPositioning"].(string); ok && v != "" {
+		switch v {
+		case "AUTO", "ABSOLUTE":
+		default:
+			return fmt.Sprintf("%s.layoutChild.layoutPositioning must be AUTO or ABSOLUTE, got: %s", path, v)
+		}
+	}
+	if g, ok := lc["layoutGrow"].(float64); ok && (g < 0 || g > 1) {
+		return fmt.Sprintf("%s.layoutChild.layoutGrow must be between 0 and 1", path)
+	}
+	return ""
+}
+
+// validateLayoutGrids validates an array of layout-grid specs attached to a
+// FRAME node.  Each grid must be a valid Figma LayoutGrid pattern.
+func validateLayoutGrids(path string, raw interface{}) string {
+	if raw == nil {
+		return ""
+	}
+	arr, ok := raw.([]interface{})
+	if !ok {
+		return fmt.Sprintf("%s.layoutGrids must be an array", path)
+	}
+	for i, item := range arr {
+		g, ok := item.(map[string]interface{})
+		if !ok {
+			return fmt.Sprintf("%s.layoutGrids[%d] must be an object", path, i)
+		}
+		pattern, _ := g["pattern"].(string)
+		if pattern == "" {
+			continue // default to GRID at runtime
+		}
+		switch pattern {
+		case "COLUMNS", "ROWS", "GRID":
+		default:
+			return fmt.Sprintf("%s.layoutGrids[%d].pattern must be COLUMNS, ROWS, or GRID, got: %s", path, i, pattern)
+		}
+		if pattern == "COLUMNS" || pattern == "ROWS" {
+			if align, ok := g["alignment"].(string); ok && align != "" {
+				switch align {
+				case "MIN", "MAX", "CENTER", "STRETCH":
+				default:
+					return fmt.Sprintf("%s.layoutGrids[%d].alignment must be MIN, MAX, CENTER, or STRETCH, got: %s", path, i, align)
+				}
+			}
+			if count, ok := g["count"].(float64); ok && count <= 0 {
+				return fmt.Sprintf("%s.layoutGrids[%d].count must be positive", path, i)
+			}
 		}
 	}
 	return ""
@@ -1133,6 +1329,54 @@ func validateDesignSpecNode(path string, node map[string]interface{}) string {
 		}
 		if msg := validateAutoLayoutParams(layout); msg != "" {
 			return fmt.Sprintf("%s.layout.%s", path, msg)
+		}
+	}
+
+	if msg := validateLayoutChildProps(path, node["layoutChild"]); msg != "" {
+		return msg
+	}
+
+	if msg := validateLayoutGrids(path, node["layoutGrids"]); msg != "" {
+		return msg
+	}
+
+	if v, ok := node["textAutoResize"].(string); ok && v != "" {
+		switch v {
+		case "NONE", "WIDTH", "HEIGHT", "WIDTH_AND_HEIGHT", "TRUNCATE":
+		default:
+			return fmt.Sprintf("%s.textAutoResize must be NONE, WIDTH, HEIGHT, WIDTH_AND_HEIGHT, or TRUNCATE, got: %s", path, v)
+		}
+	}
+	if v, ok := node["strokeAlign"].(string); ok && v != "" {
+		switch v {
+		case "INSIDE", "OUTSIDE", "CENTER":
+		default:
+			return fmt.Sprintf("%s.strokeAlign must be INSIDE, OUTSIDE, or CENTER, got: %s", path, v)
+		}
+	}
+	if v, ok := node["strokeCap"].(string); ok && v != "" {
+		switch v {
+		case "NONE", "ROUND", "SQUARE", "ARROW_LINES", "ARROW_EQUILATERAL":
+		default:
+			return fmt.Sprintf("%s.strokeCap must be NONE, ROUND, SQUARE, ARROW_LINES, or ARROW_EQUILATERAL, got: %s", path, v)
+		}
+	}
+	if v, ok := node["strokeJoin"].(string); ok && v != "" {
+		switch v {
+		case "MITER", "BEVEL", "ROUND":
+		default:
+			return fmt.Sprintf("%s.strokeJoin must be MITER, BEVEL, or ROUND, got: %s", path, v)
+		}
+	}
+	if dp, ok := node["dashPattern"]; ok {
+		arr, ok := dp.([]interface{})
+		if !ok {
+			return fmt.Sprintf("%s.dashPattern must be an array of numbers", path)
+		}
+		for i, v := range arr {
+			if _, ok := v.(float64); !ok {
+				return fmt.Sprintf("%s.dashPattern[%d] must be a number", path, i)
+			}
 		}
 	}
 

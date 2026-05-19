@@ -1513,3 +1513,153 @@ func TestValidateRPC_FindClosestStyle(t *testing.T) {
 		t.Errorf("unexpected error: %s", msg)
 	}
 }
+
+func TestValidateRPC_SetLayoutGrids(t *testing.T) {
+	if msg := ValidateRPC("set_layout_grids", nil, nil); msg == "" {
+		t.Error("expected error for missing nodeId")
+	}
+	if msg := ValidateRPC("set_layout_grids", []string{"bad"}, nil); msg == "" {
+		t.Error("expected error for invalid nodeId")
+	}
+	if msg := ValidateRPC("set_layout_grids", []string{"1:1"}, map[string]interface{}{
+		"grids": []interface{}{
+			map[string]interface{}{"pattern": "BAD"},
+		},
+	}); msg == "" {
+		t.Error("expected error for invalid pattern")
+	}
+	if msg := ValidateRPC("set_layout_grids", []string{"1:1"}, map[string]interface{}{
+		"grids": []interface{}{
+			map[string]interface{}{"pattern": "COLUMNS", "count": float64(0)},
+		},
+	}); msg == "" {
+		t.Error("expected error for count <= 0")
+	}
+	if msg := ValidateRPC("set_layout_grids", []string{"1:1"}, map[string]interface{}{
+		"grids": []interface{}{
+			map[string]interface{}{"pattern": "COLUMNS", "count": float64(12), "gutterSize": float64(20)},
+			map[string]interface{}{"pattern": "GRID", "sectionSize": float64(8)},
+		},
+	}); msg != "" {
+		t.Errorf("unexpected error: %s", msg)
+	}
+}
+
+func TestValidateRPC_SetLayoutSizing(t *testing.T) {
+	if msg := ValidateRPC("set_layout_sizing", nil, nil); msg == "" {
+		t.Error("expected error for missing nodeIds")
+	}
+	if msg := ValidateRPC("set_layout_sizing", []string{"1:1"}, map[string]interface{}{}); msg == "" {
+		t.Error("expected error when neither axis given")
+	}
+	if msg := ValidateRPC("set_layout_sizing", []string{"1:1"}, map[string]interface{}{"horizontal": "BAD"}); msg == "" {
+		t.Error("expected error for invalid horizontal value")
+	}
+	if msg := ValidateRPC("set_layout_sizing", []string{"1:1"}, map[string]interface{}{"horizontal": "FILL"}); msg != "" {
+		t.Errorf("unexpected error: %s", msg)
+	}
+}
+
+func TestValidateRPC_SetTextResize(t *testing.T) {
+	if msg := ValidateRPC("set_text_resize", nil, nil); msg == "" {
+		t.Error("expected error for missing nodeIds")
+	}
+	if msg := ValidateRPC("set_text_resize", []string{"1:1"}, map[string]interface{}{"textAutoResize": "BAD"}); msg == "" {
+		t.Error("expected error for invalid textAutoResize")
+	}
+	if msg := ValidateRPC("set_text_resize", []string{"1:1"}, map[string]interface{}{"textTruncation": "BAD"}); msg == "" {
+		t.Error("expected error for invalid textTruncation")
+	}
+	if msg := ValidateRPC("set_text_resize", []string{"1:1"}, map[string]interface{}{"maxLines": float64(0)}); msg == "" {
+		t.Error("expected error for maxLines < 1")
+	}
+	if msg := ValidateRPC("set_text_resize", []string{"1:1"}, map[string]interface{}{
+		"textAutoResize": "HEIGHT",
+		"textTruncation": "ENDING",
+		"maxLines":       float64(2),
+	}); msg != "" {
+		t.Errorf("unexpected error: %s", msg)
+	}
+}
+
+func TestValidateRPC_SetStrokesAdvanced(t *testing.T) {
+	if msg := ValidateRPC("set_strokes_advanced", nil, nil); msg == "" {
+		t.Error("expected error for missing nodeIds")
+	}
+	if msg := ValidateRPC("set_strokes_advanced", []string{"1:1"}, map[string]interface{}{}); msg == "" {
+		t.Error("expected error when no stroke property is given")
+	}
+	if msg := ValidateRPC("set_strokes_advanced", []string{"1:1"}, map[string]interface{}{"strokeAlign": "BAD"}); msg == "" {
+		t.Error("expected error for invalid strokeAlign")
+	}
+	if msg := ValidateRPC("set_strokes_advanced", []string{"1:1"}, map[string]interface{}{"strokeCap": "BAD"}); msg == "" {
+		t.Error("expected error for invalid strokeCap")
+	}
+	if msg := ValidateRPC("set_strokes_advanced", []string{"1:1"}, map[string]interface{}{"strokeJoin": "BAD"}); msg == "" {
+		t.Error("expected error for invalid strokeJoin")
+	}
+	if msg := ValidateRPC("set_strokes_advanced", []string{"1:1"}, map[string]interface{}{
+		"dashPattern": []interface{}{"not-a-number"},
+	}); msg == "" {
+		t.Error("expected error for non-numeric dashPattern entry")
+	}
+	if msg := ValidateRPC("set_strokes_advanced", []string{"1:1"}, map[string]interface{}{
+		"strokeAlign": "OUTSIDE",
+		"dashPattern": []interface{}{float64(4), float64(2)},
+	}); msg != "" {
+		t.Errorf("unexpected error: %s", msg)
+	}
+}
+
+func TestValidateRPC_CreateDesignFromSpec_NewFields(t *testing.T) {
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type": "FRAME",
+			"layoutGrids": []interface{}{
+				map[string]interface{}{"pattern": "WHATEVER"},
+			},
+		},
+	}); msg == "" {
+		t.Error("expected error for invalid layoutGrids pattern in spec")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":           "TEXT",
+			"text":           "hi",
+			"textAutoResize": "BAD",
+		},
+	}); msg == "" {
+		t.Error("expected error for invalid textAutoResize in spec")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":        "RECTANGLE",
+			"strokeAlign": "OUTSIDE",
+			"strokeCap":   "ROUND",
+			"dashPattern": []interface{}{float64(4), float64(2)},
+		},
+	}); msg != "" {
+		t.Errorf("unexpected error: %s", msg)
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type": "FRAME",
+			"layoutChild": map[string]interface{}{
+				"layoutSizingHorizontal": "BOGUS",
+			},
+		},
+	}); msg == "" {
+		t.Error("expected error for invalid layoutChild.layoutSizingHorizontal")
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, map[string]interface{}{
+		"root": map[string]interface{}{
+			"type": "FRAME",
+			"layoutChild": map[string]interface{}{
+				"layoutSizingHorizontal": "FILL",
+				"layoutSizingVertical":   "HUG",
+			},
+		},
+	}); msg != "" {
+		t.Errorf("unexpected error: %s", msg)
+	}
+}

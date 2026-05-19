@@ -245,3 +245,175 @@ describe("getParentNode", () => {
     expect(result).toBe(parentNode);
   });
 });
+
+// ── applyLayoutChildProps ─────────────────────────────────────────────────────
+
+import { applyLayoutChildProps, buildLayoutGrids, applyStrokeAdvanced, applyTextResize } from "./write-helpers";
+
+describe("applyLayoutChildProps", () => {
+  it("is a no-op when props is undefined", () => {
+    const node: any = { layoutGrow: 0 };
+    applyLayoutChildProps(node, undefined);
+    expect(node.layoutGrow).toBe(0);
+  });
+
+  it("sets supported sizing keys when present on the node", () => {
+    const node: any = {
+      layoutGrow: 0,
+      layoutAlign: "INHERIT",
+      layoutSizingHorizontal: "FIXED",
+      layoutSizingVertical: "FIXED",
+      layoutPositioning: "AUTO",
+    };
+    applyLayoutChildProps(node, {
+      layoutGrow: 1,
+      layoutAlign: "STRETCH",
+      layoutSizingHorizontal: "FILL",
+      layoutSizingVertical: "HUG",
+      layoutPositioning: "ABSOLUTE",
+    });
+    expect(node.layoutGrow).toBe(1);
+    expect(node.layoutAlign).toBe("STRETCH");
+    expect(node.layoutSizingHorizontal).toBe("FILL");
+    expect(node.layoutSizingVertical).toBe("HUG");
+    expect(node.layoutPositioning).toBe("ABSOLUTE");
+  });
+
+  it("skips keys not present on the node", () => {
+    const node: any = { layoutGrow: 0 };
+    applyLayoutChildProps(node, { layoutSizingHorizontal: "FILL" });
+    expect(node.layoutSizingHorizontal).toBeUndefined();
+  });
+
+  it("silently ignores setter failures (e.g. non-auto-layout parent)", () => {
+    const node: any = {};
+    Object.defineProperty(node, "layoutSizingHorizontal", {
+      set() {
+        throw new Error("parent is not auto-layout");
+      },
+      get() {
+        return undefined;
+      },
+      configurable: true,
+    });
+    expect(() =>
+      applyLayoutChildProps(node, { layoutSizingHorizontal: "FILL" }),
+    ).not.toThrow();
+  });
+});
+
+// ── buildLayoutGrids ──────────────────────────────────────────────────────────
+
+describe("buildLayoutGrids", () => {
+  it("returns empty array when input is not an array", () => {
+    expect(buildLayoutGrids(undefined as any)).toEqual([]);
+    expect(buildLayoutGrids("foo" as any)).toEqual([]);
+  });
+
+  it("builds a GRID layout with defaults", () => {
+    const grids = buildLayoutGrids([{ pattern: "GRID" }]);
+    expect(grids).toHaveLength(1);
+    expect(grids[0]).toMatchObject({ pattern: "GRID", sectionSize: 8, visible: true });
+    expect((grids[0] as any).color.r).toBeCloseTo(0);
+    expect((grids[0] as any).color.a).toBeCloseTo(0.1);
+  });
+
+  it("builds a 12-column COLUMNS layout", () => {
+    const [g] = buildLayoutGrids([
+      { pattern: "COLUMNS", count: 12, gutterSize: 20, offset: 16, color: "#ff0000", opacity: 0.5 },
+    ]);
+    expect(g).toMatchObject({
+      pattern: "COLUMNS",
+      count: 12,
+      gutterSize: 20,
+      offset: 16,
+      alignment: "STRETCH",
+      visible: true,
+    });
+    expect((g as any).color.r).toBeCloseTo(1);
+    expect((g as any).color.a).toBeCloseTo(0.5);
+  });
+
+  it("respects visible: false", () => {
+    const [g] = buildLayoutGrids([{ pattern: "ROWS", visible: false }]);
+    expect(g.visible).toBe(false);
+  });
+});
+
+// ── applyStrokeAdvanced ───────────────────────────────────────────────────────
+
+describe("applyStrokeAdvanced", () => {
+  it("is a no-op for empty spec", () => {
+    const node: any = { strokeAlign: "INSIDE" };
+    applyStrokeAdvanced(node, null);
+    expect(node.strokeAlign).toBe("INSIDE");
+  });
+
+  it("applies alignment, cap, join, dashPattern when keys exist on node", () => {
+    const node: any = {
+      strokeAlign: "INSIDE",
+      strokeJoin: "MITER",
+      strokeCap: "NONE",
+      dashPattern: [],
+    };
+    applyStrokeAdvanced(node, {
+      strokeAlign: "OUTSIDE",
+      strokeJoin: "ROUND",
+      strokeCap: "ROUND",
+      dashPattern: ["4", "2"],
+    });
+    expect(node.strokeAlign).toBe("OUTSIDE");
+    expect(node.strokeJoin).toBe("ROUND");
+    expect(node.strokeCap).toBe("ROUND");
+    expect(node.dashPattern).toEqual([4, 2]);
+  });
+
+  it("applies per-side stroke weights", () => {
+    const node: any = {
+      strokeTopWeight: 0,
+      strokeRightWeight: 0,
+      strokeBottomWeight: 0,
+      strokeLeftWeight: 0,
+    };
+    applyStrokeAdvanced(node, {
+      strokeWeightTop: 1,
+      strokeWeightRight: 2,
+      strokeWeightBottom: 3,
+      strokeWeightLeft: 4,
+    });
+    expect(node.strokeTopWeight).toBe(1);
+    expect(node.strokeRightWeight).toBe(2);
+    expect(node.strokeBottomWeight).toBe(3);
+    expect(node.strokeLeftWeight).toBe(4);
+  });
+});
+
+// ── applyTextResize ───────────────────────────────────────────────────────────
+
+describe("applyTextResize", () => {
+  it("is a no-op for empty spec", () => {
+    const node: any = { textAutoResize: "NONE" };
+    applyTextResize(node, null);
+    expect(node.textAutoResize).toBe("NONE");
+  });
+
+  it("applies textAutoResize", () => {
+    const node: any = { textAutoResize: "NONE" };
+    applyTextResize(node, { textAutoResize: "WIDTH_AND_HEIGHT" });
+    expect(node.textAutoResize).toBe("WIDTH_AND_HEIGHT");
+  });
+
+  it("applies textTruncation and maxLines when the node supports them", () => {
+    const node: any = { textTruncation: "DISABLED", maxLines: null };
+    applyTextResize(node, { textTruncation: "ENDING", maxLines: 3 });
+    expect(node.textTruncation).toBe("ENDING");
+    expect(node.maxLines).toBe(3);
+  });
+
+  it("skips truncation properties when node does not support them", () => {
+    const node: any = {};
+    applyTextResize(node, { textTruncation: "ENDING", maxLines: 5 });
+    expect(node.textTruncation).toBeUndefined();
+    expect(node.maxLines).toBeUndefined();
+  });
+});
