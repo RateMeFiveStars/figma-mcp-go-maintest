@@ -1,0 +1,104 @@
+# Trang Thai Du An `figma-mcp-go`
+
+Tai lieu nay ghi lai trang thai hien tai cua du an va se duoc cap nhat tiep khi co thay doi lon. Khi sua kien truc, them tool, doi cach build, hoac fix loi quan trong, hay ghi them vao muc `Update Log`.
+
+## Tong Quan
+
+`figma-mcp-go` la mot MCP server ma nguon mo cho Figma. Du an tranh viec goi Figma REST API truc tiep bang cach dung mot Figma plugin local ket noi WebSocket toi MCP server Go. Luong chay chinh la:
+
+`AI tool / MCP client -> Go MCP server -> WebSocket bridge -> Figma plugin -> Figma file dang mo`
+
+Cach nay giup tranh quota cua Figma REST API, dac biet huu ich voi Figma Starter plan. Doi lai, nguoi dung phai mo Figma Desktop va chay plugin trong file can doc/ghi.
+
+## Kien Truc Hien Tai
+
+- Go MCP server nam o `cmd/figma-mcp-go` va `internal`.
+- Entry point la `cmd/figma-mcp-go/main.go`, mac dinh bind `127.0.0.1:1994`.
+- `internal/bridge.go` quan ly WebSocket voi Figma plugin va map request/response bang `requestId`.
+- `internal/leader.go` expose `/ws`, `/ping`, `/rpc`; `internal/follower.go` proxy request toi leader neu co nhieu process cung chay.
+- `internal/tools_*.go` dang ky cac MCP tools doc/ghi Figma.
+- Figma plugin nam o `plugin/src`, voi core dispatch trong `plugin/src/main.ts`.
+- Plugin UI nam o `plugin/src/ui/App.svelte`, mac dinh ket noi `ws://127.0.0.1:1994/ws`.
+- npm wrapper nam o `npm/bin/run.js`, chon binary theo OS/architecture khi chay package npm.
+
+## Nang Luc Hien Co
+
+Du an hien dang ky 81 MCP tools, gom cac nhom chinh:
+
+- Read document va selection: `get_document`, `get_metadata`, `get_ai_state`, `get_pages`, `get_selection`, `get_node`, `get_nodes_info`, `get_design_context`, `search_nodes`, `scan_text_nodes`, `scan_nodes_by_types`, `get_viewport`, `get_fonts`, `run_design_linter`.
+- Read styles, variables, components va prototype: `get_styles`, `find_closest_style`, `get_variable_defs`, `get_local_components`, `get_annotations`, `get_reactions`.
+- Export: `get_screenshot`, `save_screenshots`, `export_frames_to_pdf`, `export_tokens`.
+- Write create: `create_design_from_spec`, `create_frame`, `create_rectangle`, `create_ellipse`, `create_text`, `import_image`, `import_svg`, `create_component`, `create_section`.
+- Write modify: `set_text`, `set_ai_state`, `set_fills`, `set_strokes`, `set_text_properties`, `move_nodes`, `resize_nodes`, `rename_node`, `clone_node`, `wrap_in_auto_layout`, `set_auto_layout`, `delete_nodes`, `set_visible`, `lock_nodes`, `unlock_nodes`, `rotate_nodes`, `reorder_nodes`, `set_blend_mode`, `set_constraints`, `reparent_nodes`, `batch_rename_nodes`, `find_replace_text`, `set_effects`.
+- Styles, variables, components, prototype va page management: `create_paint_style`, `create_text_style`, `create_effect_style`, `create_grid_style`, `update_paint_style`, `apply_style_to_node`, `delete_style`, `create_variable_collection`, `add_variable_mode`, `create_variable`, `set_variable_value`, `bind_variable_to_node`, `delete_variable`, `group_nodes`, `ungroup_nodes`, `swap_component`, `detach_instance`, `set_reactions`, `remove_reactions`, `navigate_to_page`, `add_page`, `delete_page`, `rename_page`.
+
+## Trang Thai Kiem Tra Gan Nhat
+
+Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
+
+- `go test ./...` pass.
+- `go build -o bin\figma-mcp-go.exe .\cmd\figma-mcp-go` pass.
+- `npm install --no-package-lock` trong `plugin` pass va khong tao `package-lock.json`.
+- `npm test` trong `plugin` pass voi Vitest: 10 test files, 238 tests.
+- `npm run build` trong `plugin` pass, tao `plugin/dist/code.js` va `plugin/dist/index.html`.
+- Plugin test khong con phu thuoc Bun; `bun --version` van co the fail tren may nay nhung khong anh huong workflow npm.
+- Lenh `make build-ts-npm` chua chay duoc tren may nay vi chua co `make`; dung truc tiep `npm run build` trong `plugin` da kiem chung thanh cong.
+- Thu muc hien tai khong co `.git`, co ve la source tai/giai nen thay vi git clone day du.
+
+## Diem Manh
+
+- Tranh Figma REST API quota bang plugin bridge local.
+- Co day du nhom read/write tool co ban de thao tac Figma.
+- Co co che leader/follower de nhieu MCP process dung chung mot bridge.
+- Co test Go va test plugin cho nhieu handler quan trong.
+- Kien truc tach ro Go server, bridge, plugin core va plugin UI.
+
+## Diem Yeu Va Han Che
+
+- `create_design_from_spec` da giam so luong tool calls khi tao UI phuc tap, nhung DSL van nen duoc mo rong dan theo nhu cau thuc te.
+- Cac write handler cu van `figma.commitUndo()` rieng; batch workflow moi da gom mot tree vao mot undo step.
+- `plugin/dist` bi ignore va can build truoc khi import plugin tu manifest.
+- Security can can than neu bind server ra ngoai `127.0.0.1`, vi README/code canh bao khong co authentication.
+
+## Rui Ro Ky Thuat
+
+- Batch request lon co the vuot timeout hien tai neu khong tang timeout va progress update.
+- JSON schema long sau can khai bao bang raw schema hoac typed schema can than de MCP clients validate dung.
+- Figma Plugin API co nhieu quy tac ve font loading, auto-layout sizing, append order va variable binding; batch builder can xu ly dung thu tu.
+- Neu them tool moi, can cap nhat test dem tong so tools dang ky.
+- Neu output file export cho phep absolute path, can dam bao khong ghi ra ngoai working directory.
+
+## Update Log
+
+### 2026-05-19
+
+- Tao tai lieu `PROJECT_STATE.md` de ghi lai trang thai hien tai cua du an.
+- Ghi nhan kien truc hien tai: Go MCP server, WebSocket bridge, Figma plugin va npm wrapper.
+- Ghi nhan ket qua kiem tra gan nhat: Go test fail 1 test Windows path, Bun chua duoc cai, plugin dist chua ton tai.
+- Fix `TestResolveOutputPath_AbsoluteOutsideDir_Blocked` de dung absolute path sinh tu `t.TempDir()` thay vi hardcode `/etc/passwd`, giup `go test ./...` pass tren Windows.
+- Them target `make build-ts-npm` va tai lieu build plugin bang `npm install --no-package-lock` + `npm run build` cho moi truong khong co Bun.
+- Build plugin bang npm thanh cong, tao `plugin/dist/code.js` va `plugin/dist/index.html`.
+- Cap nhat `glama.json` tu 58 len 73 tools va bo sung cac tool con thieu trong metadata; sau do cap nhat len 74 tools khi them `create_design_from_spec`.
+- Chuyen plugin tests tu `bun:test` sang Vitest, them `plugin/vitest.config.ts`, va cap nhat Makefile de `test-ts`/`coverage-ts` chay qua npm.
+- Them font resolver/cache tai `plugin/src/fonts.ts` de xu ly fallback `SemiBold`/`Semi Bold`, `ExtraBold`/`Extra Bold`, va fallback ve `Inter Regular`/font kha dung.
+- Them `create_design_from_spec` o Go MCP schema + plugin builder de tao ca tree FRAME/RECTANGLE/ELLIPSE/TEXT/IMAGE/INSTANCE/SECTION trong mot request, co `refMap`, warnings, selection/scroll va preview PNG tuy chon.
+- Them `VERSION` va `scripts/sync-version.js` lam nguon version chinh, dong bo `server.json`, `npm/package.json`, va release workflow.
+- **Phase 6 — UI Quality Improvements (2026-05-19):**
+  - Them tool moi `set_text_properties` (#75) de thay doi typography tren TEXT node da ton tai (font, size, alignment, line height, letter spacing, decoration, text case).
+  - Mo rong `create_text` va `create_design_from_spec` TEXT node voi cac thuoc tinh typography: `textAlignHorizontal`, `lineHeightValue/Unit`, `letterSpacingValue/Unit`, `textDecoration`, `textCase`.
+  - Ho tro gradient fills (GRADIENT_LINEAR, GRADIENT_RADIAL) trong `set_fills` va `create_design_from_spec` (qua `gradient` object).
+  - Nang cap `design_strategy` prompt voi 8pt grid, typography scale, color palette, gradient usage, va auto-layout best practices.
+  - Cap nhat tests, schema validation, glama.json, va README (74→75 tools).
+- **Phase 7 — Advanced AI Integration (2026-05-19):**
+  - Them tool `import_svg` va ho tro node type `LINE` giup AI chen icon/vector va duong ke vao thiet ke.
+  - Them tool `wrap_in_auto_layout` giup AI de dang boc cac node vao frame (mophong thao tac Shift+A).
+  - Them tool `run_design_linter` giup AI tu audit Figma file (loi contrast, 8pt spacing, ten vo nghia, thieu auto-layout).
+  - Them tool `find_closest_style` de map ma mau hex truc tiep ve Paint Style ID (Design System strict mapping).
+  - Ho tro lien ket truc tiep style IDs (`fillStyleId`, `strokeStyleId`, `textStyleId`) trong `create_design_from_spec`.
+  - Cap nhat tests, schema validation, glama.json, va README (75→79 tools).
+- **Phase 8 — AI Workflow & State Management (2026-05-19):**
+  - Them tool `get_ai_state` de doc state workflow duoc luu trong Figma file bang shared plugin data.
+  - Them tool `set_ai_state` de luu markdown/text/JSON state gom goal, inventory, decisions, open tasks, touched node IDs va verification.
+  - Them helper plugin `ai-state.ts`, validation Go cho format `markdown|json|text`, va tests Vitest cho luong doc/ghi state.
+  - Them prompt `advanced_workflow_strategy` de chuan hoa workflow resume context, inventory, diffing, batch create va verification.
+  - Dong bo `tools_schema_test.go`, `server.json`, `glama.json`, `README.md`, va tai lieu Phase 8 (79→81 tools).
