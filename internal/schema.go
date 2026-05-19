@@ -41,6 +41,40 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
 		}
 
+	case "apply_linter_fixes":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+		if raw, ok := params["codes"]; ok && raw != nil {
+			arr, ok := raw.([]interface{})
+			if !ok {
+				return "codes must be an array of strings"
+			}
+			for i, c := range arr {
+				if _, ok := c.(string); !ok {
+					return fmt.Sprintf("codes[%d] must be a string", i)
+				}
+			}
+		}
+		if raw, ok := params["nodeIds"]; ok && raw != nil {
+			arr, ok := raw.([]interface{})
+			if !ok {
+				return "nodeIds must be an array of strings"
+			}
+			for i, id := range arr {
+				s, ok := id.(string)
+				if !ok {
+					return fmt.Sprintf("nodeIds[%d] must be a string", i)
+				}
+				if !ValidNodeID(s) {
+					return fmt.Sprintf("nodeIds[%d] must use colon format, got: %s", i, s)
+				}
+			}
+		}
+
 	case "get_nodes_info":
 		if len(nodeIDs) == 0 {
 			return "nodeIds is required and must not be empty"

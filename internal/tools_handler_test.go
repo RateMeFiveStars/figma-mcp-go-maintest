@@ -467,6 +467,9 @@ func TestHandlers_ReparentBatchRenameTextReplaceEffectsSection(t *testing.T) {
 	// run_design_linter
 	callTool(t, s, "run_design_linter", map[string]any{"nodeId": "1:1"})
 
+	// apply_linter_fixes
+	callTool(t, s, "apply_linter_fixes", map[string]any{"nodeId": "1:1", "codes": []any{"padding_not_8pt"}})
+
 	// find_closest_style
 	callTool(t, s, "find_closest_style", map[string]any{"type": "PAINT", "color": "#FF0000"})
 }

@@ -102,3 +102,47 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   - Them helper plugin `ai-state.ts`, validation Go cho format `markdown|json|text`, va tests Vitest cho luong doc/ghi state.
   - Them prompt `advanced_workflow_strategy` de chuan hoa workflow resume context, inventory, diffing, batch create va verification.
   - Dong bo `tools_schema_test.go`, `server.json`, `glama.json`, `README.md`, va tai lieu Phase 8 (79→81 tools).
+- **Phase 9 — Complex UI / AI Self-Correction (PR1 & PR2 merged, PR3 in flight):**
+  - **PR1 — Spec expressiveness (merged):** `create_design_from_spec` now accepts
+    declarative `layoutGrids` (COLUMNS/ROWS/GRID with gutter/sectionSize/offset/
+    color), `layoutChild.layoutSizingHorizontal/Vertical = HUG|FILL|FIXED`,
+    `textAutoResize` (NONE/WIDTH/HEIGHT/WIDTH_AND_HEIGHT/TRUNCATE) with
+    `textTruncation` + `maxLines`, per-side `strokeWeightTop/Right/Bottom/Left`,
+    and stroke meta (`strokeAlign`, `strokeCap`, `strokeJoin`, `dashPattern`).
+    Four new modify tools surface the same controls outside the batch
+    (`set_layout_grids`, `set_layout_sizing`, `set_text_resize`,
+    `set_strokes_advanced`). Tool count: 81 → 85.
+  - **PR2 — @name references + INSTANCE overrides (merged):** style fields
+    (`fillStyleId`, `strokeStyleId`, `textStyleId`, `effectStyleId`,
+    `gridStyleId`) and INSTANCE `component` field accept `@Name` strings (e.g.
+    `@Primary/500`, `@Button/Primary`, `@Button/Variant=Secondary`). New
+    `plugin/src/design-refs.ts` owns the resolver (case-insensitive, async/sync
+    Figma API fallback). INSTANCE spec also accepts `componentProperties`
+    (batch `instance.setProperties`) and `overrides` keyed by child name or
+    `name/name` path (text/fills/strokes/visibility/opacity/layoutChild + nested
+    children). Unknown refs are emitted as warnings instead of crashing the
+    batch.
+  - **PR3 — Linter feedback loop (in flight):** `run_design_linter` now returns
+    structured `findings[{nodeId, name, type, code, severity, issue,
+    suggestion, fixable, details}]` plus a `summary{total, bySeverity,
+    fixableCodes}`. WCAG checks split large vs normal text thresholds (3.0 vs
+    4.5), and a new `child_off_frame` rule flags overflowing children when the
+    parent isn't auto-layout. Existing `warnings` field is preserved for legacy
+    callers. New tool `apply_linter_fixes(nodeId, codes?, nodeIds?)` re-runs
+    the linter and auto-fixes every finding whose `fixable=true` (padding /
+    itemSpacing rounded to nearest 8pt, missing auto-layout enabled with
+    inferred VERTICAL/HORIZONTAL orientation). Plugin lint logic moved from
+    `read-document.ts` into a dedicated `plugin/src/lint-engine.ts` so it can
+    be unit-tested in isolation. Tool count: 85 → 86.
+  - Vitest plugin suite: 280 passing (12 new lint-engine cases + 12 design-refs
+    cases + 15 write-helpers cases on top of 238 baseline + 3 INSTANCE-override
+    cases).
+  - Go test suite: all packages green; tool-count constant in
+    `tools_schema_test.go` and `glama.json` synced.
+  - **Pending:** PR4 (smart defaults: Inter fallback, 8pt padding defaults,
+    grey placeholder; verify mode auto-screenshot + auto-lint after
+    `create_design_from_spec`; error-message hints). PR5 (`complex_ui_workflow`
+    prompt SOP, upgraded `design_strategy`, activity log module +
+    `audit_design_state` tool for AI resume). PR6 (optional templates: button,
+    card, nav-bar, form-field, list-item, modal-dialog, hero-section,
+    feature-grid).
