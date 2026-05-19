@@ -1,0 +1,106 @@
+package prompts
+
+import (
+	"context"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+)
+
+func addComplexUIWorkflow(s *server.MCPServer) {
+	s.AddPrompt(mcp.NewPrompt("complex_ui_workflow",
+		mcp.WithPromptDescription("6-step SOP for producing complex, design-system-aware UIs and recovering after disconnect. Pair with design_strategy for visual rules."),
+	), func(ctx context.Context, req mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return mcp.NewGetPromptResult(
+			"6-step SOP for complex multi-screen UI generation with resume support",
+			[]mcp.PromptMessage{
+				mcp.NewPromptMessage(
+					mcp.RoleUser,
+					mcp.NewTextContent(`COMPLEX UI WORKFLOW — 6 STEPS
+
+Use this when the user asks for a multi-screen flow, a dashboard, or a screen
+that must obey a design system. Bias toward fewer, larger batch calls.
+
+STEP 0 — RESUME CHECK (always first when re-entering a session)
+- Call get_ai_state to read prior workflow plan, decisions, touched node IDs.
+- Call get_activity_log({ limit: 50 }) to see the last write tool calls and
+  their results. Compare 'touched' IDs against your saved plan to find what
+  was completed vs what is still pending.
+- Call audit_design_state({ rootName?, namespace? }) to get one consolidated
+  view: saved plan, frames present in this session, unresolved lint findings,
+  nodes that diverge from the spec. Use this BEFORE making any new write
+  calls so you don't duplicate work.
+
+STEP 1 — INVENTORY
+- get_metadata + get_pages: understand the document.
+- get_local_components: list COMPONENT and COMPONENT_SET in the file.
+- get_styles + get_variable_defs: list paint/text/effect/grid styles and
+  variable collections (design tokens). Note the human names — you will
+  reference them by '@Name' in step 4, not by ID.
+- get_fonts: list fonts already used; favour those to avoid extra loads.
+
+STEP 2 — TOKENS
+- If the file has no tokens yet, call install_default_design_system (when
+  available) to seed a 'Devin/' namespace with paint + text + effect + grid
+  styles plus a light/dark variable collection. This is idempotent.
+- Otherwise reuse the existing style names — never invent new tokens
+  unless the user explicitly asks for them.
+
+STEP 3 — COMPONENTS
+- Look up local components by name in step 1's inventory.
+- If the design needs an atom that is missing (e.g. Button/Primary), create
+  it ONCE via create_component, then reference it in screens via INSTANCE
+  with 'component: "@Button/Primary"' plus 'componentProperties' and
+  'overrides'. Do NOT recreate the same atom in every screen.
+
+STEP 4 — SCREENS (batch)
+- For each screen, call create_design_from_spec with:
+    smartDefaults: true        (let the plugin backfill font/padding/colors)
+    verify: true               (auto-screenshot + auto-lint after creation)
+    root: { type: "FRAME", layout: { layoutMode: "VERTICAL", ... }, ... }
+- Reference styles by '@Name' inside the spec ('fillStyleId',
+  'textStyleId', 'strokeStyleId', etc.). Reference components by
+  'component: "@Name"' plus 'componentProperties'.
+- Group screens onto a SECTION when you have more than 2. One section per
+  feature area keeps the page navigable.
+
+STEP 5 — VERIFY
+- For each screen result, inspect data.verification.lint.fixableCodes.
+- If non-empty, call apply_linter_fixes({ nodeId: rootId, codes: <those> }).
+- Re-run run_design_linter once after fixes to confirm only intentional
+  warnings remain (e.g. contrast errors on illustrations are usually OK).
+- Optionally call get_screenshot on each root to attach to the response.
+
+STEP 6 — SAVE STATE
+- Call set_ai_state with:
+    goal           — the user's original ask in 1 sentence
+    inventory      — short summary of step 1 (key components + tokens used)
+    decisions      — any non-obvious choices (e.g. 'dark mode first')
+    touched        — node IDs of frames created, keyed by screen name
+    open_tasks     — anything you deferred (e.g. 'wire login → dashboard
+                     prototype', 'design empty states')
+    verification   — counts from step 5 (warnings remaining, errors fixed)
+- This lets the NEXT session call get_ai_state in step 0 and pick up
+  exactly where you left off.
+
+RECOVERY PATTERN (use when the user says "continue", "you got disconnected",
+or after an error):
+  STEP 0 → identify last completed screen
+  STEP 5 → re-verify that screen
+  Resume STEP 4 from the next pending screen in 'open_tasks'
+
+GENERAL RULES
+- Prefer ONE create_design_from_spec call per screen over many small calls.
+- Never reference styles/components by Figma colon ID if you only have the
+  human name — use '@Name' and let the plugin resolve it.
+- If smartDefaults backfilled something you did not intend, set the field
+  explicitly in your next call; do NOT disable smartDefaults globally.
+- If a lint finding is non-fixable (e.g. contrast on a photo), document the
+  decision in set_ai_state.decisions; do NOT silently delete the node.
+- Activity log is bounded (200 entries). For long sessions, snapshot
+  important state into set_ai_state between major steps.`),
+				),
+			},
+		), nil
+	})
+}

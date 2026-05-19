@@ -75,6 +75,43 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "get_activity_log":
+		if raw, ok := params["since"]; ok && raw != nil {
+			if _, ok := raw.(float64); !ok {
+				return "since must be a number (unix epoch milliseconds)"
+			}
+		}
+		if raw, ok := params["limit"]; ok && raw != nil {
+			n, ok := raw.(float64)
+			if !ok {
+				return "limit must be a number"
+			}
+			if n <= 0 {
+				return "limit must be > 0"
+			}
+		}
+		if raw, ok := params["tool"]; ok && raw != nil {
+			if _, ok := raw.(string); !ok {
+				return "tool must be a string"
+			}
+		}
+
+	case "audit_design_state":
+		if raw, ok := params["nodeId"]; ok && raw != nil {
+			s, ok := raw.(string)
+			if !ok {
+				return "nodeId must be a string"
+			}
+			if s != "" && !ValidNodeID(s) {
+				return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+		if raw, ok := params["rootName"]; ok && raw != nil {
+			if _, ok := raw.(string); !ok {
+				return "rootName must be a string"
+			}
+		}
+
 	case "get_nodes_info":
 		if len(nodeIDs) == 0 {
 			return "nodeIds is required and must not be empty"

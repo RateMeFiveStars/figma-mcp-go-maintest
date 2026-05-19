@@ -17,4 +17,5 @@ func RegisterAll(s *server.MCPServer) {
 	addGenerateColorPalette(s)
 	addGenerateTypeScale(s)
 	addGenerateComponentVariants(s)
+	addComplexUIWorkflow(s)
 }

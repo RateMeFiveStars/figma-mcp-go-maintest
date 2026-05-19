@@ -207,4 +207,52 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 		resp, err := node.Send(ctx, "apply_linter_fixes", []string{nodeID}, params)
 		return renderResponse(resp, err)
 	})
+
+	s.AddTool(mcp.NewTool("get_activity_log",
+		mcp.WithDescription("Return the recent in-memory log of write tool invocations (capacity 200). Useful after disconnect/resume so the agent can see what was just touched without re-reading the whole document. Filterable by tool name and timestamp."),
+		mcp.WithString("tool",
+			mcp.Description("Optional tool name to filter by (e.g. 'create_design_from_spec')."),
+		),
+		mcp.WithNumber("since",
+			mcp.Description("Optional unix epoch milliseconds. Only entries with ts >= since are returned."),
+		),
+		mcp.WithNumber("limit",
+			mcp.Description("Optional maximum number of entries to return (most recent first)."),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		params := map[string]interface{}{}
+		if v, ok := args["tool"].(string); ok && v != "" {
+			params["tool"] = v
+		}
+		if v, ok := args["since"].(float64); ok {
+			params["since"] = v
+		}
+		if v, ok := args["limit"].(float64); ok {
+			params["limit"] = v
+		}
+		resp, err := node.Send(ctx, "get_activity_log", nil, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("audit_design_state",
+		mcp.WithDescription("Synthesize a single 'where am I?' report for an AI agent: saved ai_state metadata, recursive frame inventory, pending lint findings, recent activity log, and which IDs in saved state no longer exist. Call this after disconnect or before making a new batch when resuming a session. Defaults to the current page; pass nodeId or rootName to scope."),
+		mcp.WithString("nodeId",
+			mcp.Description("Optional node ID (colon format) to audit. Takes precedence over rootName."),
+		),
+		mcp.WithString("rootName",
+			mcp.Description("Optional name of a direct child of the current page to audit (e.g. 'Dashboard'). Falls back to the current page when not found."),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		params := map[string]interface{}{}
+		if v, ok := args["nodeId"].(string); ok && v != "" {
+			params["nodeId"] = v
+		}
+		if v, ok := args["rootName"].(string); ok && v != "" {
+			params["rootName"] = v
+		}
+		resp, err := node.Send(ctx, "audit_design_state", nil, params)
+		return renderResponse(resp, err)
+	})
 }
