@@ -57,6 +57,8 @@ describe("create_design_from_spec", () => {
     height: defaults.height ?? 100,
     fills: [],
     strokes: [],
+    fillStyleId: "",
+    strokeStyleId: "",
     children: [] as any[],
     parent: null,
     resize(w: number, h: number) { this.width = w; this.height = h; },
@@ -136,6 +138,111 @@ describe("create_design_from_spec", () => {
     expect(currentPage.selection).toEqual([root]);
     expect(commitUndoCalled).toBe(true);
     expect(loadedFonts.map((font) => font.style)).toContain("Semi Bold");
+  });
+
+  it("resolves @-name component refs and applies componentProperties + overrides", async () => {
+    // Wire up a fake local component the spec can target by name.
+    const labelChild = makeNode("TEXT", {
+      name: "Label",
+      characters: "Default",
+      fontName: { family: "Inter", style: "Regular" },
+      children: [],
+    });
+    const iconChild = makeNode("RECTANGLE", { name: "Icon", visible: true });
+    const setPropsCalls: any[] = [];
+    const instanceTemplate = {
+      id: "comp:btn-primary",
+      type: "INSTANCE",
+      name: "Button",
+      width: 120,
+      height: 40,
+      children: [labelChild, iconChild],
+      setProperties(props: any) {
+        setPropsCalls.push(props);
+      },
+      resize() {},
+      resizeWithoutConstraints() {},
+    };
+    const component = {
+      type: "COMPONENT",
+      id: "comp:btn-primary",
+      name: "Button/Primary",
+      createInstance: () => instanceTemplate,
+    };
+    (globalThis as any).figma.root = { children: [{ children: [component] }] };
+    (globalThis as any).figma.getLocalPaintStyles = () => [];
+    (globalThis as any).figma.getLocalTextStyles = () => [];
+    (globalThis as any).figma.getLocalEffectStyles = () => [];
+    (globalThis as any).figma.getLocalGridStyles = () => [];
+    (globalThis as any).figma.importComponentByKeyAsync = undefined;
+
+    const res = await handleWriteCreateRequest(makeRequest("create_design_from_spec", [], {
+      root: {
+        type: "FRAME",
+        name: "Toolbar",
+        children: [
+          {
+            type: "INSTANCE",
+            component: "@Button/Primary",
+            componentProperties: { Label: "Save" },
+            overrides: {
+              Label: { text: "Save now" },
+              Icon: { visible: false },
+            },
+          },
+        ],
+      },
+    }));
+
+    expect(setPropsCalls).toEqual([{ Label: "Save" }]);
+    expect(labelChild.characters).toBe("Save now");
+    expect(iconChild.visible).toBe(false);
+    expect(res?.data.warnings).toEqual([]);
+  });
+
+  it("resolves @-name style refs against the local style library", async () => {
+    (globalThis as any).figma.root = { children: [{ children: [] }] };
+    (globalThis as any).figma.getLocalPaintStyles = () => [
+      { id: "S:primary", name: "Primary/500" },
+    ];
+    (globalThis as any).figma.getLocalTextStyles = () => [];
+    (globalThis as any).figma.getLocalEffectStyles = () => [];
+    (globalThis as any).figma.getLocalGridStyles = () => [];
+    (globalThis as any).figma.importStyleByKeyAsync = async (id: string) => ({ id });
+
+    const res = await handleWriteCreateRequest(makeRequest("create_design_from_spec", [], {
+      root: {
+        type: "RECTANGLE",
+        name: "Surface",
+        width: 100,
+        height: 100,
+        fillStyleId: "@Primary/500",
+      },
+    }));
+
+    const root = currentPage.children[0];
+    expect(root.fillStyleId).toBe("S:primary");
+    expect(res?.data.warnings).toEqual([]);
+  });
+
+  it("warns when an @-name style ref is unresolved instead of crashing", async () => {
+    (globalThis as any).figma.root = { children: [{ children: [] }] };
+    (globalThis as any).figma.getLocalPaintStyles = () => [];
+    (globalThis as any).figma.getLocalTextStyles = () => [];
+    (globalThis as any).figma.getLocalEffectStyles = () => [];
+    (globalThis as any).figma.getLocalGridStyles = () => [];
+
+    const res = await handleWriteCreateRequest(makeRequest("create_design_from_spec", [], {
+      root: {
+        type: "RECTANGLE",
+        name: "Surface",
+        width: 100,
+        height: 100,
+        fillStyleId: "@Missing/Style",
+      },
+    }));
+
+    expect(res?.data.warnings.some((w: string) => w.includes("@Missing/Style"))).toBe(true);
   });
 
   it("replaces a direct child with the same root name when requested", async () => {
