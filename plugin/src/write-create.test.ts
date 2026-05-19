@@ -245,6 +245,79 @@ describe("create_design_from_spec", () => {
     expect(res?.data.warnings.some((w: string) => w.includes("@Missing/Style"))).toBe(true);
   });
 
+  it("applies smart defaults when the spec leaves common fields blank", async () => {
+    const res = await handleWriteCreateRequest(makeRequest("create_design_from_spec", [], {
+      root: {
+        type: "FRAME",
+        name: "Stack",
+        layout: { layoutMode: "VERTICAL" },
+        children: [
+          { type: "TEXT", text: "A" },
+          { type: "TEXT", text: "B" },
+        ],
+      },
+    }));
+
+    const notes = res?.data.defaultsApplied as string[] | undefined;
+    expect(Array.isArray(notes)).toBe(true);
+    expect(notes!.some((n) => n.includes("paddingTop") === false && n.includes("padding"))).toBe(true);
+    expect(notes!.some((n) => n.includes("itemSpacing"))).toBe(true);
+    // Smart defaults backfilled the auto-layout padding/spacing.
+    const root = currentPage.children[currentPage.children.length - 1];
+    expect(root.paddingTop).toBe(16);
+    expect(root.itemSpacing).toBe(12);
+  });
+
+  it("can be opted out of smart defaults", async () => {
+    const res = await handleWriteCreateRequest(makeRequest("create_design_from_spec", [], {
+      smartDefaults: false,
+      root: {
+        type: "FRAME",
+        name: "Bare",
+        layout: { layoutMode: "VERTICAL" },
+        children: [
+          { type: "RECTANGLE", name: "Box A", width: 40, height: 40 },
+          { type: "RECTANGLE", name: "Box B", width: 40, height: 40 },
+        ],
+      },
+    }));
+
+    expect(res?.data.defaultsApplied).toBeUndefined();
+    const root = currentPage.children[currentPage.children.length - 1];
+    expect(root.paddingTop).toBeFalsy();
+    expect(root.itemSpacing).toBeFalsy();
+  });
+
+  it("verify=true returns a screenshot and a structured lint pass", async () => {
+    const res = await handleWriteCreateRequest(makeRequest("create_design_from_spec", [], {
+      verify: true,
+      smartDefaults: false,
+      root: {
+        type: "FRAME",
+        name: "Surface",
+        width: 200,
+        height: 200,
+        children: [
+          {
+            type: "RECTANGLE",
+            name: "Overflow",
+            width: 100,
+            height: 100,
+            x: 180,
+            y: 0,
+            fillColor: "#cccccc",
+          },
+        ],
+      },
+    }));
+
+    const verification = res?.data.verification;
+    expect(verification).toBeDefined();
+    expect(verification.lint.total).toBeGreaterThanOrEqual(1);
+    expect(verification.lint.findings.some((f: any) => f.code === "child_off_frame")).toBe(true);
+    expect(Array.isArray(verification.lint.fixableCodes)).toBe(true);
+  });
+
   it("replaces a direct child with the same root name when requested", async () => {
     const oldRoot = makeNode("FRAME", { name: "Dashboard" });
     currentPage.appendChild(oldRoot);

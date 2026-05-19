@@ -34,6 +34,19 @@ var createDesignFromSpecSchema = json.RawMessage(`{
       "type": "boolean",
       "description": "Export a PNG preview of the newly-created root node in the response."
     },
+    "verify": {
+      "type": "boolean",
+      "description": "After creation, return a verification object with a PNG screenshot and a full lint pass over the new subtree. Combine with apply_linter_fixes to close the feedback loop."
+    },
+    "smartDefaults": {
+      "type": "boolean",
+      "description": "Apply smart defaults to the spec (font Inter, padding 16, gap 12, placeholder fills, default text color) before creation. Defaults to true. Set to false to opt out."
+    },
+    "smartDefaultsOptions": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Override individual smart defaults. Keys: fontFamily, fillColor, textColor, padding, itemSpacing, fontSize."
+    },
     "root": {
       "$ref": "#/$defs/designNode"
     }
@@ -202,7 +215,7 @@ var createDesignFromSpecSchema = json.RawMessage(`{
 
 func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 	s.AddTool(mcp.NewToolWithRawSchema("create_design_from_spec",
-		"Create a complete Figma screen or component tree from a structured design spec in one request. Supports frames (with optional layoutGrids for column/row responsive layouts), shapes, text (with textAutoResize/maxLines), images, sections, instances, auto-layout, fills, advanced strokes (alignment/dash/per-side weights), effects, layoutChild sizing (HUG/FILL/FIXED), and optional PNG preview.",
+		"Create a complete Figma screen or component tree from a structured design spec in one request. Supports frames (with optional layoutGrids for column/row responsive layouts), shapes, text (with textAutoResize/maxLines), images, sections, instances, auto-layout, fills, advanced strokes (alignment/dash/per-side weights), effects, layoutChild sizing (HUG/FILL/FIXED), optional PNG preview, and verify mode (auto screenshot + auto lint). Smart defaults (Inter font, 16px padding, 12px gap, placeholder colors) fill in missing fields automatically; set smartDefaults=false to opt out.",
 		createDesignFromSpecSchema,
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		params := req.GetArguments()

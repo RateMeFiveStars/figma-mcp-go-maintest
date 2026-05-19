@@ -30,10 +30,11 @@ sync as PRs land.
 |-----|-----------------------------------------------------------------------|------------|-----------|
 | PR1 | Spec expressiveness: `layoutGrids`, `layoutChild.sizing`, text resize, strokes-advanced + 4 new RPC tools | **Merged** | `internal/schema.go`, `internal/tools_write_create.go`, `internal/tools_write_modify.go`, `plugin/src/write-helpers.ts`, `plugin/src/write-create.ts`, `plugin/src/write-modify.ts` |
 | PR2 | `@name` references for styles + components; INSTANCE `componentProperties` and child `overrides` | **Merged** | `plugin/src/design-refs.ts` (new), `plugin/src/write-create.ts`, `internal/schema.go`, `internal/tools_write_create.go` |
-| PR3 | Linter findings with `code/severity/suggestion/fixable`; new `apply_linter_fixes` tool; WCAG large-text threshold; off-frame rule | **In review** | `plugin/src/lint-engine.ts` (new), `plugin/src/read-document.ts`, `internal/tools_read_document.go`, `internal/schema.go` |
-| PR4 | Smart defaults (Inter fallback, 8pt padding defaults, placeholder grey); verify mode (auto-screenshot + auto-lint); error message hints | Planned | `plugin/src/write-create.ts`, `internal/schema.go`, `internal/tools_write_create.go` |
+| PR3 | Linter findings with `code/severity/suggestion/fixable`; new `apply_linter_fixes` tool; WCAG large-text threshold; off-frame rule | **Merged** | `plugin/src/lint-engine.ts` (new), `plugin/src/read-document.ts`, `internal/tools_read_document.go`, `internal/schema.go` |
+| PR4 | Smart defaults (Inter fallback, 16/12 padding-gap defaults, placeholder grey); verify mode (auto-screenshot + auto-lint); error message hints | **In review** | `plugin/src/smart-defaults.ts` (new), `plugin/src/write-create.ts`, `internal/schema.go`, `internal/tools_write_create.go` |
 | PR5 | `complex_ui_workflow` prompt SOP; upgraded `design_strategy`; **activity log module** + `audit_design_state` tool (AI resume) | Planned | `internal/prompts/`, new `internal/activity_log.go`, `plugin/src/ai-state.ts` |
-| PR6 | Optional template library (`button`, `card`, `nav-bar`, `form-field`, `list-item`, `modal-dialog`, `hero-section`, `feature-grid`) + measured credit deltas | Planned | `internal/tools_write_create.go`, `plugin/src/write-create.ts` |
+| PR6 | Two layers: (a) code templates `create_from_template` (`button`/`card`/`nav-bar`/`form-field`/`list-item`/`modal-dialog`/`hero-section`/`feature-grid`); (b) **Figma-side design system** seed: `install_default_design_system` / `list_default_design_system` / `uninstall_default_design_system` (paint + text + effect + grid styles, base components, light/dark variable collection — namespaced under `Devin/`) | Planned | `internal/tools_write_create.go`, `plugin/src/write-create.ts`, `plugin/src/design-system-seed.ts` (new) |
+| PR7 | (Optional) Measured tool-call / token deltas for a Dashboard example — before/after Phase 9 | Planned | docs only |
 
 ## PR-by-PR details
 
