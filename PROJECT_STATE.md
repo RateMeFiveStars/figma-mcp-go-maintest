@@ -146,3 +146,33 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
     `audit_design_state` tool for AI resume). PR6 (optional templates: button,
     card, nav-bar, form-field, list-item, modal-dialog, hero-section,
     feature-grid).
+
+### PR4 — Smart defaults + verify mode + error hints (2026-05-19)
+
+- New plugin module `plugin/src/smart-defaults.ts` mutates a sparse spec
+  tree in-place before creation:
+  - TEXT nodes with `text` but no `fontFamily`/`fontSize`/`fill*` get
+    Inter / 14px / `#111827`.
+  - FRAME/RECTANGLE/ELLIPSE/SECTION with no fill get a placeholder
+    (`#FFFFFF` for container frames, `#E5E7EB` for shapes).
+  - Auto-layout frames with no padding get `paddingTop/Right/Bottom/Left
+    = 16`; with multiple children and no `itemSpacing` get `itemSpacing
+    = 12`.
+  - User-supplied values are never overwritten. The list of applied
+    defaults comes back on the response as `defaultsApplied[]` so the
+    caller can audit what changed.
+  - Opt-out via `smartDefaults: false`; override individual values via
+    `smartDefaultsOptions: { fontFamily, fillColor, textColor, padding,
+    itemSpacing, fontSize }`.
+- `create_design_from_spec` now supports `verify: true`. When set, the
+  response includes `verification.screenshot` (PNG base64) and
+  `verification.lint` (`{total, bySeverity, fixableCodes, findings}`)
+  derived from the new lint engine. Lets a model close the create →
+  inspect → fix loop in a single RPC + `apply_linter_fixes` call.
+- Validation now type-checks `smartDefaults`, `smartDefaultsOptions`,
+  and `verify`; error messages include actionable `— hint: …` text.
+- Tests: 8 new Vitest cases for `smart-defaults.ts`, 3 new cases in
+  `write-create.test.ts` (smart defaults applied / opted out / verify
+  mode), 1 new Go test (`TestValidateRPC_CreateDesignFromSpec_NewOptions`).
+  Plugin suite: 291 passing (was 280). Tool count unchanged at 86 —
+  no new tools; only new fields on `create_design_from_spec`.

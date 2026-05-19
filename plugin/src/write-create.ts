@@ -22,6 +22,8 @@ import {
   type StyleIndex,
   type ComponentIndex,
 } from "./design-refs";
+import { applySmartDefaults } from "./smart-defaults";
+import { lintTree } from "./lint-engine";
 
 type DesignSpecContext = {
   refMap: Record<string, string>;
@@ -352,6 +354,16 @@ export const handleWriteCreateRequest = async (request: any) => {
         removeDirectChildByName(parent, p.root.name);
       }
 
+      // Smart defaults — fill in obvious missing fields before creation so
+      // weaker models don't have to specify every attribute. Defaults are
+      // opt-out via { smartDefaults: false }.
+      const enableDefaults = p.smartDefaults !== false;
+      const defaultsNotes: string[] = [];
+      if (enableDefaults) {
+        const res = applySmartDefaults(p.root, p.smartDefaultsOptions || {});
+        defaultsNotes.push(...res.notes);
+      }
+
       const ctx: DesignSpecContext = {
         refMap: {},
         warnings: [],
@@ -369,9 +381,40 @@ export const handleWriteCreateRequest = async (request: any) => {
       }
 
       let preview: any;
-      if (p.preview && typeof root.exportAsync === "function") {
-        const bytes = await root.exportAsync({ format: "PNG" });
+      if (p.preview && typeof (root as any).exportAsync === "function") {
+        const bytes = await (root as any).exportAsync({ format: "PNG" });
         preview = { format: "PNG", bytes: bytes.length, base64: bytesToBase64(bytes) };
+      }
+
+      // Verify mode — auto-screenshot + auto-lint after creation so the AI
+      // gets immediate visual + structural feedback without follow-up RPCs.
+      let verification: any;
+      if (p.verify) {
+        let screenshot: any;
+        if (typeof (root as any).exportAsync === "function") {
+          const bytes = await (root as any).exportAsync({ format: "PNG" });
+          screenshot = {
+            format: "PNG",
+            bytes: bytes.length,
+            base64: bytesToBase64(bytes),
+          };
+        }
+        const findings = lintTree(root);
+        const bySeverity = findings.reduce<Record<string, number>>((acc, f) => {
+          acc[f.severity] = (acc[f.severity] || 0) + 1;
+          return acc;
+        }, {});
+        verification = {
+          screenshot,
+          lint: {
+            total: findings.length,
+            bySeverity,
+            fixableCodes: Array.from(
+              new Set(findings.filter((f) => f.fixable).map((f) => f.code)),
+            ),
+            findings,
+          },
+        };
       }
 
       figma.commitUndo();
@@ -386,7 +429,9 @@ export const handleWriteCreateRequest = async (request: any) => {
           createdCount: ctx.createdCount,
           refMap: ctx.refMap,
           warnings: ctx.warnings,
+          ...(defaultsNotes.length > 0 ? { defaultsApplied: defaultsNotes } : {}),
           ...(preview ? { preview } : {}),
+          ...(verification ? { verification } : {}),
         },
       };
     }

@@ -1759,3 +1759,68 @@ func TestValidateRPC_ApplyLinterFixes(t *testing.T) {
 		t.Errorf("unexpected error on valid params: %s", msg)
 	}
 }
+
+func TestValidateRPC_CreateDesignFromSpec_NewOptions(t *testing.T) {
+	base := map[string]interface{}{
+		"root": map[string]interface{}{
+			"type":   "FRAME",
+			"name":   "Screen",
+			"width":  100.0,
+			"height": 100.0,
+		},
+	}
+
+	clone := func() map[string]interface{} {
+		out := map[string]interface{}{}
+		for k, v := range base {
+			out[k] = v
+		}
+		return out
+	}
+
+	if msg := ValidateRPC("create_design_from_spec", nil, base); msg != "" {
+		t.Fatalf("baseline spec unexpectedly invalid: %s", msg)
+	}
+
+	p := clone()
+	p["smartDefaults"] = "true"
+	if msg := ValidateRPC("create_design_from_spec", nil, p); msg == "" {
+		t.Error("expected error when smartDefaults is not a boolean")
+	}
+
+	p = clone()
+	p["verify"] = "yes"
+	if msg := ValidateRPC("create_design_from_spec", nil, p); msg == "" {
+		t.Error("expected error when verify is not a boolean")
+	}
+
+	p = clone()
+	p["smartDefaultsOptions"] = "Inter"
+	if msg := ValidateRPC("create_design_from_spec", nil, p); msg == "" {
+		t.Error("expected error when smartDefaultsOptions is not an object")
+	}
+
+	p = clone()
+	p["smartDefaultsOptions"] = map[string]interface{}{"padding": "lots"}
+	if msg := ValidateRPC("create_design_from_spec", nil, p); msg == "" {
+		t.Error("expected error when padding override is not a number")
+	}
+
+	p = clone()
+	p["smartDefaultsOptions"] = map[string]interface{}{"padding": -4.0}
+	if msg := ValidateRPC("create_design_from_spec", nil, p); msg == "" {
+		t.Error("expected error when padding override is negative")
+	}
+
+	p = clone()
+	p["smartDefaults"] = true
+	p["verify"] = true
+	p["smartDefaultsOptions"] = map[string]interface{}{
+		"fontFamily":  "Inter",
+		"padding":     12.0,
+		"itemSpacing": 8.0,
+	}
+	if msg := ValidateRPC("create_design_from_spec", nil, p); msg != "" {
+		t.Errorf("unexpected error on valid options: %s", msg)
+	}
+}

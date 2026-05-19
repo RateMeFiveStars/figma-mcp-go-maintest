@@ -280,7 +280,7 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 	case "create_design_from_spec":
 		root, ok := params["root"].(map[string]interface{})
 		if !ok {
-			return "root is required and must be an object"
+			return "root is required and must be an object — hint: provide {root: {type: \"FRAME\", name: \"Screen\", width: 1440, height: 900, children: [...]}}"
 		}
 		if pid, ok := params["parentId"].(string); ok && pid != "" && !ValidNodeID(pid) {
 			return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", pid)
@@ -290,6 +290,40 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			case "append", "replace_by_name":
 			default:
 				return fmt.Sprintf("mode must be append or replace_by_name, got: %s", mode)
+			}
+		}
+		if raw, ok := params["smartDefaults"]; ok && raw != nil {
+			if _, ok := raw.(bool); !ok {
+				return "smartDefaults must be a boolean — hint: omit it (defaults to true) or pass false to disable"
+			}
+		}
+		if raw, ok := params["smartDefaultsOptions"]; ok && raw != nil {
+			opts, ok := raw.(map[string]interface{})
+			if !ok {
+				return "smartDefaultsOptions must be an object — hint: keys are fontFamily, fillColor, textColor, padding, itemSpacing, fontSize"
+			}
+			for _, sf := range []string{"fontFamily", "fillColor", "textColor"} {
+				if v, ok := opts[sf]; ok && v != nil {
+					if _, ok := v.(string); !ok {
+						return fmt.Sprintf("smartDefaultsOptions.%s must be a string", sf)
+					}
+				}
+			}
+			for _, nf := range []string{"padding", "itemSpacing", "fontSize"} {
+				if v, ok := opts[nf]; ok && v != nil {
+					n, ok := v.(float64)
+					if !ok {
+						return fmt.Sprintf("smartDefaultsOptions.%s must be a number", nf)
+					}
+					if n < 0 {
+						return fmt.Sprintf("smartDefaultsOptions.%s must be non-negative", nf)
+					}
+				}
+			}
+		}
+		if raw, ok := params["verify"]; ok && raw != nil {
+			if _, ok := raw.(bool); !ok {
+				return "verify must be a boolean — hint: set to true to auto-screenshot + auto-lint the new subtree"
 			}
 		}
 		if msg := validateDesignSpecNode("root", root); msg != "" {
