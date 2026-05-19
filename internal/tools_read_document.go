@@ -167,7 +167,7 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 	), makeHandler(node, "get_fonts", nil, nil))
 
 	s.AddTool(mcp.NewTool("run_design_linter",
-		mcp.WithDescription("Audit a UI design tree (node and its children) for common design system errors: meaningless names, 8pt grid spacing violations, missing auto-layout on groups, and poor text contrast."),
+		mcp.WithDescription("Audit a UI design tree for design-system errors: meaningless names, 8pt grid violations, missing auto-layout, WCAG AA contrast (large vs normal text), and children that sit outside their parent's bounds. Returns structured findings with `code`, `severity`, `suggestion`, and `fixable` flags so you can pass the fixable codes to apply_linter_fixes."),
 		mcp.WithString("nodeId",
 			mcp.Required(),
 			mcp.Description("Root node ID to scan, colon format e.g. '4029:12345'"),
@@ -175,6 +175,36 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		nodeID, _ := req.GetArguments()["nodeId"].(string)
 		resp, err := node.Send(ctx, "run_design_linter", nil, map[string]interface{}{"nodeId": nodeID})
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("apply_linter_fixes",
+		mcp.WithDescription("Re-run the design linter on a subtree and auto-fix every finding whose `fixable` flag is true (padding/spacing rounded to 8pt grid, auto-layout enabled on multi-child frames). Optionally filter by rule `codes` or specific `nodeIds`. Use after run_design_linter to close the feedback loop without manual edits."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("Root node ID to scan/fix, colon format e.g. '4029:12345'"),
+		),
+		mcp.WithArray("codes",
+			mcp.Description("Optional rule codes to apply (default: all fixable). Currently supports 'padding_not_8pt', 'item_spacing_not_8pt', 'missing_autolayout'."),
+			mcp.Items(map[string]any{"type": "string"}),
+		),
+		mcp.WithArray("nodeIds",
+			mcp.Description("Optional list of specific node IDs to fix (default: every fixable finding under the root)."),
+			mcp.Items(map[string]any{"type": "string"}),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		nodeID, _ := args["nodeId"].(string)
+		params := map[string]interface{}{
+			"nodeId": nodeID,
+		}
+		if codes, ok := args["codes"].([]interface{}); ok {
+			params["codes"] = codes
+		}
+		if ids, ok := args["nodeIds"].([]interface{}); ok {
+			params["nodeIds"] = ids
+		}
+		resp, err := node.Send(ctx, "apply_linter_fixes", []string{nodeID}, params)
 		return renderResponse(resp, err)
 	})
 }

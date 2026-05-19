@@ -1734,3 +1734,28 @@ func TestValidateRPC_CreateDesignFromSpec_StyleRefs(t *testing.T) {
 		t.Errorf("unexpected error for valid @-style references: %s", msg)
 	}
 }
+
+func TestValidateRPC_ApplyLinterFixes(t *testing.T) {
+	if msg := ValidateRPC("apply_linter_fixes", nil, nil); msg == "" {
+		t.Error("expected error when nodeId missing")
+	}
+	if msg := ValidateRPC("apply_linter_fixes", []string{"bad"}, nil); msg == "" {
+		t.Error("expected error for invalid nodeId format")
+	}
+	if msg := ValidateRPC("apply_linter_fixes", []string{"1:1"}, map[string]interface{}{
+		"codes": []interface{}{42},
+	}); msg == "" {
+		t.Error("expected error when codes contains non-string")
+	}
+	if msg := ValidateRPC("apply_linter_fixes", []string{"1:1"}, map[string]interface{}{
+		"nodeIds": []interface{}{"bad-id"},
+	}); msg == "" {
+		t.Error("expected error when nodeIds entries malformed")
+	}
+	if msg := ValidateRPC("apply_linter_fixes", []string{"1:1"}, map[string]interface{}{
+		"codes":   []interface{}{"padding_not_8pt"},
+		"nodeIds": []interface{}{"1:2"},
+	}); msg != "" {
+		t.Errorf("unexpected error on valid params: %s", msg)
+	}
+}

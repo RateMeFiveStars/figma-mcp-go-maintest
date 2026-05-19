@@ -6,21 +6,7 @@ import {
   deduplicateStyles,
 } from "./serializers";
 import { readAIState } from "./ai-state";
-
-const getLuminance = (r: number, g: number, b: number) => {
-  const [lr, lg, lb] = [r, g, b].map((c) => {
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
-};
-
-const getContrastRatio = (fg: RGB, bg: RGB) => {
-  const lum1 = getLuminance(fg.r, fg.g, fg.b);
-  const lum2 = getLuminance(bg.r, bg.g, bg.b);
-  const brightest = Math.max(lum1, lum2);
-  const darkest = Math.min(lum1, lum2);
-  return (brightest + 0.05) / (darkest + 0.05);
-};
+import { lintTree, applyLinterFix } from "./lint-engine";
 
 export const handleReadDocumentRequest = async (request: any) => {
   switch (request.type) {
@@ -551,117 +537,6 @@ export const handleReadDocumentRequest = async (request: any) => {
       const root = await figma.getNodeByIdAsync(nodeId);
       if (!root) throw new Error(`Node not found: ${nodeId}`);
 
-      const warnings: Array<{
-        nodeId: string;
-        name: string;
-        type: string;
-        issue: string;
-      }> = [];
-
-      const isMeaninglessName = (name: string, type: string) => {
-        const lowerName = name.toLowerCase();
-        const lowerType = type.toLowerCase();
-        if (lowerName === lowerType) return true;
-        if (new RegExp(`^${lowerType} \\d+$`, "i").test(name)) return true;
-        if (/^frame \d+$/i.test(name)) return true;
-        if (/^rectangle \d+$/i.test(name)) return true;
-        if (/^group \d+$/i.test(name)) return true;
-        return false;
-      };
-
-      const lintNode = (n: any) => {
-        if ("visible" in n && !n.visible) return;
-
-        // Check Meaningless Names
-        if (
-          isMeaninglessName(n.name, n.type) &&
-          n.type !== "DOCUMENT" &&
-          n.type !== "PAGE"
-        ) {
-          warnings.push({
-            nodeId: n.id,
-            name: n.name,
-            type: n.type,
-            issue: "Meaningless name",
-          });
-        }
-
-        // Check 8pt grid on Frames/Auto-layout
-        if (
-          n.type === "FRAME" ||
-          n.type === "COMPONENT" ||
-          n.type === "INSTANCE"
-        ) {
-          if (n.layoutMode !== "NONE") {
-            const paddings = [
-              n.paddingTop,
-              n.paddingRight,
-              n.paddingBottom,
-              n.paddingLeft,
-            ];
-            for (const p of paddings) {
-              if (p > 0 && p % 8 !== 0) {
-                warnings.push({
-                  nodeId: n.id,
-                  name: n.name,
-                  type: n.type,
-                  issue: `Padding not multiple of 8 (${p}px)`,
-                });
-              }
-            }
-            if (n.itemSpacing > 0 && n.itemSpacing % 8 !== 0) {
-              warnings.push({
-                nodeId: n.id,
-                name: n.name,
-                type: n.type,
-                issue: `itemSpacing not multiple of 8 (${n.itemSpacing}px)`,
-              });
-            }
-          } else if (n.children.length > 1) {
-            warnings.push({
-              nodeId: n.id,
-              name: n.name,
-              type: n.type,
-              issue:
-                "Missing Auto-layout (has multiple children but layoutMode is NONE)",
-            });
-          }
-        }
-
-        // Basic Contrast Check (Only on TEXT inside Frame with Solid Fill)
-        if (
-          n.type === "TEXT" &&
-          n.fills.length === 1 &&
-          n.fills[0].type === "SOLID" &&
-          n.parent &&
-          "fills" in n.parent
-        ) {
-          const pFills = n.parent.fills;
-          if (
-            Array.isArray(pFills) &&
-            pFills.length === 1 &&
-            pFills[0].type === "SOLID"
-          ) {
-            const fg = n.fills[0].color;
-            const bg = pFills[0].color;
-            const ratio = getContrastRatio(fg, bg);
-            if (ratio < 4.5) {
-              // AA standard for normal text
-              warnings.push({
-                nodeId: n.id,
-                name: n.name,
-                type: n.type,
-                issue: `Low contrast ratio (${ratio.toFixed(2)}) against parent background`,
-              });
-            }
-          }
-        }
-
-        if ("children" in n) {
-          for (const child of n.children) lintNode(child);
-        }
-      };
-
       figma.ui.postMessage({
         type: "progress_update",
         requestId: request.requestId,
@@ -669,16 +544,85 @@ export const handleReadDocumentRequest = async (request: any) => {
         message: "Linting design...",
       });
       await new Promise((r) => setTimeout(r, 0));
-      lintNode(root);
+
+      const findings = lintTree(root);
+      const bySeverity = findings.reduce<Record<string, number>>((acc, f) => {
+        acc[f.severity] = (acc[f.severity] || 0) + 1;
+        return acc;
+      }, {});
+      const fixableCodes = Array.from(
+        new Set(findings.filter((f) => f.fixable).map((f) => f.code)),
+      );
 
       return {
         type: request.type,
         requestId: request.requestId,
         data: {
           rootId: root.id,
-          rootName: root.name,
-          warningCount: warnings.length,
-          warnings,
+          rootName: (root as any).name,
+          warningCount: findings.length,
+          // Keep legacy field name `warnings` so older callers don't break.
+          warnings: findings,
+          findings,
+          summary: {
+            total: findings.length,
+            bySeverity,
+            fixableCodes,
+          },
+        },
+      };
+    }
+
+    case "apply_linter_fixes": {
+      const params = request.params || {};
+      const rootId = params.nodeId;
+      if (!rootId) throw new Error("nodeId is required for apply_linter_fixes");
+      const root = await figma.getNodeByIdAsync(rootId);
+      if (!root) throw new Error(`Node not found: ${rootId}`);
+
+      const requestedCodes: string[] = Array.isArray(params.codes)
+        ? params.codes
+            .map((c: any) => (typeof c === "string" ? c : null))
+            .filter((c: any): c is string => !!c)
+        : [];
+      const targetIds: Set<string> | null = Array.isArray(params.nodeIds)
+        ? new Set(params.nodeIds.filter((id: any) => typeof id === "string"))
+        : null;
+
+      const findings = lintTree(root);
+      const fixed: any[] = [];
+      const skipped: any[] = [];
+      for (const f of findings) {
+        if (!f.fixable) continue;
+        if (requestedCodes.length > 0 && !requestedCodes.includes(f.code)) continue;
+        if (targetIds && !targetIds.has(f.nodeId)) continue;
+        const target = await figma.getNodeByIdAsync(f.nodeId);
+        if (!target) {
+          skipped.push({ ...f, reason: "node missing" });
+          continue;
+        }
+        const result = applyLinterFix(target, f.code, f.details);
+        if (result.applied) {
+          fixed.push({
+            nodeId: f.nodeId,
+            code: f.code,
+            applied: f.details,
+          });
+        } else {
+          skipped.push({ ...f, reason: result.note || "fix failed" });
+        }
+      }
+
+      figma.commitUndo();
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          rootId: root.id,
+          fixedCount: fixed.length,
+          skippedCount: skipped.length,
+          fixed,
+          skipped,
         },
       };
     }
