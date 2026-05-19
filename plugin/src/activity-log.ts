@@ -104,6 +104,26 @@ const summarise = (request: any, response: any): string | undefined => {
       return `state size=${typeof request?.params?.content === "string" ? request.params.content.length : 0}`;
     case "delete_nodes":
       return `removed ${Array.isArray(request?.params?.nodeIds) ? request.params.nodeIds.length : 0} nodes`;
+    case "create_from_template": {
+      const tpl = typeof request?.params?.template === "string" ? request.params.template : "?";
+      return `template=${tpl} -> ${d.rootId ?? "?"}`;
+    }
+    case "install_default_design_system": {
+      const ns = typeof d.namespace === "string" ? d.namespace : "?";
+      const counts = [
+        (d.paintStyles || []).length,
+        (d.textStyles || []).length,
+        (d.effectStyles || []).length,
+        (d.gridStyles || []).length,
+        (d.components || []).length,
+      ].join("/");
+      return `installed ${ns} (paint/text/effect/grid/component=${counts})`;
+    }
+    case "uninstall_default_design_system": {
+      const ns = typeof d.namespace === "string" ? d.namespace : "?";
+      const r = d.removed || {};
+      return `uninstalled ${ns} (paint=${r.paintStyles ?? 0} text=${r.textStyles ?? 0} comp=${r.components ?? 0})`;
+    }
   }
   return undefined;
 };
@@ -114,6 +134,7 @@ export const isWriteTool = (toolType: string): boolean => {
   if (toolType.startsWith("scan_")) return false;
   if (toolType.startsWith("find_")) return false;
   if (toolType.startsWith("export_") || toolType.startsWith("save_")) return false;
+  if (toolType.startsWith("list_")) return false;
   if (toolType.startsWith("run_") || toolType === "apply_linter_fixes")
     return false;
   return (

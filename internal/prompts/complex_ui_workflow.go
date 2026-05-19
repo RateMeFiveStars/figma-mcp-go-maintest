@@ -40,17 +40,21 @@ STEP 1 — INVENTORY
 - get_fonts: list fonts already used; favour those to avoid extra loads.
 
 STEP 2 — TOKENS
-- If the file has no tokens yet, call install_default_design_system (when
-  available) to seed a 'Devin/' namespace with paint + text + effect + grid
-  styles plus a light/dark variable collection. This is idempotent.
+- Call list_default_design_system({ namespace: "Devin" }) first to see if
+  the seed is already laid down. If not, call install_default_design_system
+  to create a 'Devin/' namespace with 15+ paint styles, 9 text styles,
+  3 effect styles, 3 grid styles, 7 component atoms, and a Tokens
+  variable collection with Light + Dark modes. install is idempotent.
 - Otherwise reuse the existing style names — never invent new tokens
   unless the user explicitly asks for them.
 
 STEP 3 — COMPONENTS
-- Look up local components by name in step 1's inventory.
-- If the design needs an atom that is missing (e.g. Button/Primary), create
-  it ONCE via create_component, then reference it in screens via INSTANCE
-  with 'component: "@Button/Primary"' plus 'componentProperties' and
+- Look up local components by name in step 1's inventory. After
+  install_default_design_system, you can reference '@Devin/Button/Primary',
+  '@Devin/Card', '@Devin/Input', '@Devin/Avatar', '@Devin/Tag' directly.
+- If the design needs an atom that is missing (e.g. a custom badge),
+  create it ONCE via create_component, then reference it in screens via
+  INSTANCE with 'component: "@Name"' plus 'componentProperties' and
   'overrides'. Do NOT recreate the same atom in every screen.
 
 STEP 4 — SCREENS (batch)
@@ -63,6 +67,11 @@ STEP 4 — SCREENS (batch)
   'component: "@Name"' plus 'componentProperties'.
 - Group screens onto a SECTION when you have more than 2. One section per
   feature area keeps the page navigable.
+- For common building blocks (button, card, nav-bar, form-field, list-item,
+  modal-dialog, hero-section, feature-grid), prefer create_from_template
+  ({ template, props }) over hand-writing the spec — same defaults/verify
+  apply, but you save tokens. Use the expanded spec inside a larger
+  create_design_from_spec via 'children' when assembling whole screens.
 
 STEP 5 — VERIFY
 - For each screen result, inspect data.verification.lint.fixableCodes.

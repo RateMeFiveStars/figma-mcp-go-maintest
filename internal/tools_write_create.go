@@ -408,4 +408,49 @@ func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 		resp, err := node.Send(ctx, "import_svg", nil, params)
 		return renderResponse(resp, err)
 	})
+
+	s.AddTool(mcp.NewTool("create_from_template",
+		mcp.WithDescription("Expand a built-in UI template into a full design-spec tree and create it on the canvas in one call. Templates: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid. Cheaper in tokens than writing the full spec tree yourself. Smart defaults + verify mode + @Name refs all still apply."),
+		mcp.WithString("template", mcp.Required(), mcp.Description("Template name. One of: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid.")),
+		mcp.WithObject("props", mcp.Description("Template props. See template docs for accepted keys (e.g. button: {label, variant, size}; card: {title, body, cta}; hero-section: {eyebrow, headline, subhead, primaryCta, secondaryCta}).")),
+		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
+		mcp.WithString("mode", mcp.Description("append (default) or replace_by_name")),
+		mcp.WithBoolean("selectRoot", mcp.Description("Select the newly-created root node after creation.")),
+		mcp.WithBoolean("scrollToRoot", mcp.Description("Scroll and zoom the viewport to the new root.")),
+		mcp.WithBoolean("preview", mcp.Description("Return a PNG preview of the new root.")),
+		mcp.WithBoolean("verify", mcp.Description("Auto-screenshot + auto-lint the new subtree. Combine with apply_linter_fixes.")),
+		mcp.WithBoolean("smartDefaults", mcp.Description("Apply smart defaults before creation (default true).")),
+		mcp.WithObject("smartDefaultsOptions", mcp.Description("Override individual smart defaults.")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "create_from_template", nil, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("install_default_design_system",
+		mcp.WithDescription("Seed a default design system into the current Figma file: paint styles (Primary, Surface, Text, Border, Status), text styles (Display, Heading, Body, Caption, Code), effect styles (Card / Modal shadow, Focus glow), grid styles (12 col web, 4 col mobile, 8pt baseline), component atoms (Button Primary/Secondary/Ghost, Input, Card, Avatar, Tag), and a Tokens variable collection with Light + Dark modes. All names are prefixed with the supplied namespace (default 'Devin/'). Idempotent — running again returns existing IDs instead of creating duplicates. After install, reference items with @Name e.g. fillStyleId: '@Devin/Primary/500' or component: '@Devin/Button/Primary'."),
+		mcp.WithString("namespace", mcp.Description("Namespace prefix for all created styles/components/variables. Defaults to 'Devin'. Must not contain '/'.")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "install_default_design_system", nil, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("list_default_design_system",
+		mcp.WithDescription("List every paint style / text style / effect style / grid style / component / variable collection in the current file whose name starts with the supplied namespace. Use this before install_default_design_system to check whether the seed has already been laid down, or to inspect what is available for @Name references."),
+		mcp.WithString("namespace", mcp.Description("Namespace prefix to search for. Defaults to 'Devin'.")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "list_default_design_system", nil, params)
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("uninstall_default_design_system",
+		mcp.WithDescription("Remove every paint/text/effect/grid style, component, and variable collection in the current file whose name starts with the supplied namespace. Items outside the namespace are not touched. Returns a count of removed items per category."),
+		mcp.WithString("namespace", mcp.Description("Namespace prefix to remove. Defaults to 'Devin'.")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "uninstall_default_design_system", nil, params)
+		return renderResponse(resp, err)
+	})
 }

@@ -32,8 +32,8 @@ sync as PRs land.
 | PR2 | `@name` references for styles + components; INSTANCE `componentProperties` and child `overrides` | **Merged** | `plugin/src/design-refs.ts` (new), `plugin/src/write-create.ts`, `internal/schema.go`, `internal/tools_write_create.go` |
 | PR3 | Linter findings with `code/severity/suggestion/fixable`; new `apply_linter_fixes` tool; WCAG large-text threshold; off-frame rule | **Merged** | `plugin/src/lint-engine.ts` (new), `plugin/src/read-document.ts`, `internal/tools_read_document.go`, `internal/schema.go` |
 | PR4 | Smart defaults (Inter fallback, 16/12 padding-gap defaults, placeholder grey); verify mode (auto-screenshot + auto-lint); error message hints | **Merged** | `plugin/src/smart-defaults.ts` (new), `plugin/src/write-create.ts`, `internal/schema.go`, `internal/tools_write_create.go` |
-| PR5 | `complex_ui_workflow` prompt SOP; upgraded `design_strategy`; activity log module + `get_activity_log` + `audit_design_state` tools (AI resume) | **In review** | `plugin/src/activity-log.ts` (new), `plugin/src/write-handlers.ts`, `plugin/src/read-document.ts`, `internal/tools_read_document.go`, `internal/schema.go`, `internal/prompts/complex_ui_workflow.go` (new), `internal/prompts/design_strategy.go` |
-| PR6 | Two layers: (a) code templates `create_from_template` (`button`/`card`/`nav-bar`/`form-field`/`list-item`/`modal-dialog`/`hero-section`/`feature-grid`); (b) **Figma-side design system** seed: `install_default_design_system` / `list_default_design_system` / `uninstall_default_design_system` (paint + text + effect + grid styles, base components, light/dark variable collection — namespaced under `Devin/`) | Planned | `internal/tools_write_create.go`, `plugin/src/write-create.ts`, `plugin/src/design-system-seed.ts` (new) |
+| PR5 | `complex_ui_workflow` prompt SOP; upgraded `design_strategy`; activity log module + `get_activity_log` + `audit_design_state` tools (AI resume) | **Merged** | `plugin/src/activity-log.ts` (new), `plugin/src/write-handlers.ts`, `plugin/src/read-document.ts`, `internal/tools_read_document.go`, `internal/schema.go`, `internal/prompts/complex_ui_workflow.go` (new), `internal/prompts/design_strategy.go` |
+| PR6 | Two layers: (a) code templates `create_from_template` (`button`/`card`/`nav-bar`/`form-field`/`list-item`/`modal-dialog`/`hero-section`/`feature-grid`); (b) **Figma-side design system** seed: `install_default_design_system` / `list_default_design_system` / `uninstall_default_design_system` (paint + text + effect + grid styles, base components, light/dark variable collection — namespaced under `Devin/`) | **In review** | `plugin/src/templates.ts` (new), `plugin/src/design-system.ts` (new), `plugin/src/write-create.ts`, `internal/tools_write_create.go`, `internal/schema.go`, `internal/prompts/complex_ui_workflow.go` |
 | PR7 | (Optional) Measured tool-call / token deltas for a Dashboard example — before/after Phase 9 | Planned | docs only |
 
 ## PR-by-PR details
@@ -106,7 +106,40 @@ sync as PRs land.
   spec. Closes the "AI disconnected → can it pick up where it left off?"
   gap.
 
-### PR6 — Templates + credit deltas (planned, optional)
+### PR6 — Code templates + default design system bootstrap (merged-pending-review)
+
+**Lop 1 (code templates).** `plugin/src/templates.ts` exposes
+`expandTemplate(name, props)` for 8 building blocks: `button`, `card`,
+`nav-bar`, `form-field`, `list-item`, `modal-dialog`, `hero-section`,
+`feature-grid`. Every container uses auto-layout, every TEXT child sets
+Inter so smart-defaults stays predictable, and every spec is shaped
+identically to what `create_design_from_spec` expects — the new
+`create_from_template` MCP tool simply forwards the expanded tree to the
+existing pipeline so verify mode, @Name refs, and lint all keep working.
+
+**Lop 2 (design system seed).** `plugin/src/design-system.ts` adds three
+MCP tools:
+
+- `install_default_design_system({ namespace? = "Devin" })` seeds the
+  current file with paint styles (Primary/Surface/Text/Border/Status),
+  text styles (Display/Heading/Body/Caption/Code), effect styles
+  (Shadow/Card, Shadow/Modal, Glow/Focus), grid styles (12 col, 4 col,
+  8pt), 7 component atoms (Button × 3, Input, Card, Avatar, Tag), and a
+  `Tokens` variable collection with Light + Dark modes. Idempotent.
+- `list_default_design_system({ namespace? })` returns everything in
+  the file whose name starts with the namespace prefix. Use this
+  before install to detect an existing seed.
+- `uninstall_default_design_system({ namespace? })` removes only items
+  inside the prefix, never user-authored styles outside it.
+
+**Schema + tests.** `internal/schema.go` validates the 4 new tools
+(template whitelist, namespace must not contain `/`). Go tests:
+`TestValidateRPC_CreateFromTemplate`,
+`TestValidateRPC_DefaultDesignSystem`. Plugin tests: 11 cases in
+`templates.test.ts`, 7 cases in `design-system.test.ts`. Total
+plugin suite: 320 passing. Tool count: 88 -> 92.
+
+### PR7 — Credit/tool-call deltas (planned, optional)
 
 - `create_from_template({template, props, parentId?})` expands canonical
   templates: button, card, nav-bar, form-field, list-item, modal-dialog,
