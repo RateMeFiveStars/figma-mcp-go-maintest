@@ -29,6 +29,14 @@ func ValidNodeID(s string) bool {
 	return nodeIDPattern.MatchString(s)
 }
 
+var hexColorPattern = regexp.MustCompile(`^#?[0-9a-fA-F]{6}$`)
+
+// isValidHexColor reports whether s parses as an #RRGGBB hex color
+// (case-insensitive, with or without leading #).
+func isValidHexColor(s string) bool {
+	return hexColorPattern.MatchString(s)
+}
+
 // ValidateRPC validates an incoming RPC request against the tool's expected
 // input shape. Returns an error string on failure, empty string if valid.
 func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) string {
@@ -309,6 +317,51 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 			if s != "" && !ValidNodeID(s) {
 				return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+
+	case "import_brand":
+		raw, ok := params["primary"]
+		if !ok || raw == nil {
+			return "primary is required"
+		}
+		primaryStr, ok := raw.(string)
+		if !ok || primaryStr == "" {
+			return "primary must be a non-empty string e.g. '#2563EB'"
+		}
+		if !isValidHexColor(primaryStr) {
+			return fmt.Sprintf("primary must be a hex color #RRGGBB, got: %s", primaryStr)
+		}
+		for _, optField := range []string{"secondary", "accent"} {
+			if v, ok := params[optField]; ok && v != nil {
+				str, ok := v.(string)
+				if !ok {
+					return fmt.Sprintf("%s must be a string", optField)
+				}
+				if str != "" && !isValidHexColor(str) {
+					return fmt.Sprintf("%s must be a hex color #RRGGBB, got: %s", optField, str)
+				}
+			}
+		}
+		for _, optField := range []string{"namespace", "fontFamily", "fontFamilyMono"} {
+			if v, ok := params[optField]; ok && v != nil {
+				if _, ok := v.(string); !ok {
+					return fmt.Sprintf("%s must be a string", optField)
+				}
+			}
+		}
+		if v, ok := params["namespace"]; ok && v != nil {
+			if str, ok := v.(string); ok && strings.Contains(str, "/") {
+				return "namespace must not contain '/' (it is used as a path separator)"
+			}
+		}
+		if v, ok := params["neutralHue"]; ok && v != nil {
+			n, ok := v.(float64)
+			if !ok {
+				return "neutralHue must be a number"
+			}
+			if n < 0 || n > 360 {
+				return fmt.Sprintf("neutralHue must be 0-360, got: %v", n)
 			}
 		}
 

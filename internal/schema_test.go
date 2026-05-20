@@ -2042,6 +2042,97 @@ func TestValidateRPC_AuditDesignState(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_ImportBrand(t *testing.T) {
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing primary", params: nil, wantErr: true},
+		{name: "empty primary", params: map[string]interface{}{"primary": ""}, wantErr: true},
+		{name: "valid primary", params: map[string]interface{}{"primary": "#2563EB"}, wantErr: false},
+		{name: "primary without #", params: map[string]interface{}{"primary": "2563EB"}, wantErr: false},
+		{name: "primary too short", params: map[string]interface{}{"primary": "#abc"}, wantErr: true},
+		{name: "primary non-hex", params: map[string]interface{}{"primary": "#zzzzzz"}, wantErr: true},
+		{
+			name: "valid secondary + accent",
+			params: map[string]interface{}{
+				"primary":   "#2563EB",
+				"secondary": "#10B981",
+				"accent":    "#F59E0B",
+			},
+			wantErr: false,
+		},
+		{
+			name: "invalid accent",
+			params: map[string]interface{}{
+				"primary": "#2563EB",
+				"accent":  "not-a-color",
+			},
+			wantErr: true,
+		},
+		{
+			name: "namespace with slash",
+			params: map[string]interface{}{
+				"primary":   "#2563EB",
+				"namespace": "Foo/Bar",
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid namespace",
+			params: map[string]interface{}{
+				"primary":   "#2563EB",
+				"namespace": "Acme",
+			},
+			wantErr: false,
+		},
+		{
+			name: "neutralHue out of range",
+			params: map[string]interface{}{
+				"primary":    "#2563EB",
+				"neutralHue": float64(720),
+			},
+			wantErr: true,
+		},
+		{
+			name: "neutralHue in range",
+			params: map[string]interface{}{
+				"primary":    "#2563EB",
+				"neutralHue": float64(220),
+			},
+			wantErr: false,
+		},
+		{
+			name: "valid fontFamily",
+			params: map[string]interface{}{
+				"primary":    "#2563EB",
+				"fontFamily": "Roboto",
+			},
+			wantErr: false,
+		},
+		{
+			name: "non-string fontFamily",
+			params: map[string]interface{}{
+				"primary":    "#2563EB",
+				"fontFamily": 42,
+			},
+			wantErr: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("import_brand", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_CreateResponsiveScreens(t *testing.T) {
 	validSpec := map[string]interface{}{"name": "Home", "type": "FRAME"}
 	cases := []struct {
