@@ -196,6 +196,37 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("snap_to_tokens",
+		mcp.WithDescription("Detect hard-coded fills, strokes, and font specs in a subtree that already match a LOCAL paint or text style. Returns findings with a stable `code`, the matching style's id+name, and a `suggestion` to bind via fillStyleId/strokeStyleId/textStyleId. Use after creating a screen with inline colors/fonts to enforce design-system reuse — model can then run apply_linter_fixes with the returned codes to auto-bind."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("Root node ID to scan, colon format e.g. '4029:12345'"),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		nodeID, _ := req.GetArguments()["nodeId"].(string)
+		resp, err := node.Send(ctx, "snap_to_tokens", nil, map[string]interface{}{"nodeId": nodeID})
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("audit_consistency",
+		mcp.WithDescription("Cross-screen consistency audit. Takes an array of root node IDs (typically your screens) and reports divergences in font families, primary/accent colors, spacing scales, and corner-radii. Use after creating a multi-screen flow to catch e.g. Screen A using #2563EB primary vs Screen B using #3B82F6, or different fonts on different screens. Returns per-screen summaries + aggregate union + concrete fix suggestions."),
+		mcp.WithArray("rootIds",
+			mcp.Required(),
+			mcp.Description("Array of root node IDs (≥1) to audit together. Each ID must be in colon format e.g. '4029:12345'."),
+			mcp.Items(map[string]any{"type": "string"}),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		rawIDs, _ := req.GetArguments()["rootIds"].([]interface{})
+		ids := make([]string, 0, len(rawIDs))
+		for _, raw := range rawIDs {
+			if s, ok := raw.(string); ok {
+				ids = append(ids, s)
+			}
+		}
+		resp, err := node.Send(ctx, "audit_consistency", ids, map[string]interface{}{"rootIds": ids})
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("apply_linter_fixes",
 		mcp.WithDescription("Re-run the design linter on a subtree and auto-fix every finding whose `fixable` flag is true (padding/spacing rounded to 8pt grid, auto-layout enabled on multi-child frames). Optionally filter by rule `codes` or specific `nodeIds`. Use after run_design_linter to close the feedback loop without manual edits."),
 		mcp.WithString("nodeId",

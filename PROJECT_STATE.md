@@ -310,3 +310,45 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   fills, spacing off-scale, hierarchy equal-CTAs, too-many filled CTAs,
   consistency radii/strokes, severity sorting, focus filter). Full
   suite: 333 -> 352 passed.
+
+### PR9 — Token-snap linter + cross-screen audit (2026-05-19)
+
+- New tool `snap_to_tokens({ nodeId })` walks a subtree and flags every
+  hard-coded SOLID fill, SOLID stroke, and TEXT font spec that ALREADY
+  matches a local paint or text style — i.e. the AI created an inline
+  value that happens to equal an existing design-system token.  Returns
+  findings with `code` (`fill-matches-token`, `stroke-matches-token`,
+  `text-matches-token`), `severity: "warning"`, the matching style's
+  `id`+`name`, and a `suggestion` telling the AI to bind via
+  `fillStyleId` / `strokeStyleId` / `textStyleId` instead.  Especially
+  important after `install_default_design_system` — screens that were
+  created before the tokens existed will not bind automatically.
+- New tool `audit_consistency({ rootIds: [...] })` performs a
+  cross-screen consistency audit on N root frames.  Computes per-screen
+  summaries (`fontFamilies`, `uniqueFills`, `spacingValues`,
+  `cornerRadii`) and aggregate union, then flags 4 divergence codes:
+    fonts-diverge            — screens use different font families
+    primary-fills-diverge    — accent / primary colors have no overlap
+    spacing-scales-diverge   — combined unique spacing values > 10
+    radii-diverge            — combined unique radii > 5
+  Each divergence carries a `perRoot` map and a concrete `suggestion`
+  (typically "pick one canonical value and update the others").
+- Both tools are pure functions over the spec tree — deterministic,
+  cheap, fully unit-testable. `snapToTokens` accepts an in-memory style
+  index built from `figma.getLocalPaintStyles()` /
+  `getLocalTextStyles()`, so tests can pass synthetic indices.
+- `complex_ui_workflow` STEP 5 now calls `snap_to_tokens` after lint
+  + apply_linter_fixes and before grade_design, and adds a final
+  `audit_consistency` pass over all screens with a fix-and-re-audit
+  loop until the divergences list is empty.
+- Tool count: 93 -> 95. `TestToolSchemas_AllToolsRegistered` bumped to
+  95.  New `TestValidateRPC_SnapToTokens` (4 sub-tests) and
+  `TestValidateRPC_AuditConsistency` (6 sub-tests) covering missing /
+  invalid / mixed-valid+invalid rootIds.
+- Plugin tests: 20 new Vitest cases in `token-snap.test.ts`
+  (buildStyleIndex with empty / throwing / stub figma API; fill +
+  stroke + text snap with positive / negative / bound-style /
+  cross-family cases; auditConsistency with single screen, fonts
+  diverge / match, primary-fills diverge / overlap, spacing-scales
+  diverge, radii diverge, aggregate union). Full suite: 352 -> 372
+  passed.
