@@ -244,3 +244,34 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   `TestValidateRPC_DefaultDesignSystem`.
 - Plugin tests: 11 new template cases + 7 new design-system cases =
   18 new Vitest tests. Full suite: 320 passed.
+
+### PR7 — Composite templates (2026-05-19)
+
+- Extended `plugin/src/templates.ts` from 8 atomic to 16 templates total
+  by adding 8 COMPOSITE entries that expand to multi-frame screens in
+  one `create_from_template` call:
+  - `dashboard-layout` — sidebar + topbar (search + CTA) + stats row +
+    placeholder body
+  - `data-table` — header row + N body rows with zebra striping
+  - `form-stacked` — page-style form: title + fields (label + input +
+    helper/error) + submit button
+  - `empty-state` / `loading-state` / `error-state` — centered status
+    blocks with glyph + title + body + optional CTA; error-state uses
+    red accent border
+  - `bottom-nav` — mobile tab bar; active tab swaps to accent color
+  - `onboarding-wizard` — progress dots + step title + body + Back/Next
+    pair; "Next" auto-renames to "Finish" on the last step
+- Schema validation: whitelist in `internal/schema.go` now accepts
+  16 template names; unknown names get a list of all 16 in the error.
+- `create_from_template` tool description updated to enumerate both
+  atomic and composite templates so the AI sees the new options.
+- `complex_ui_workflow` STEP 4 now points models at composite templates
+  for whole-screen scaffolding (dashboard, data-table, form-stacked,
+  etc.) before falling back to hand-written specs.
+- Tool count unchanged at 92 — composite templates reuse the existing
+  `create_from_template` dispatch.
+- Tests: 13 new Vitest cases in `templates.test.ts` (active-item
+  styling, negative-delta colors, zebra alternation, validation error
+  rendering, CTA presence, progress-dot count, last-step Finish swap,
+  etc.); 8 new schema sub-tests in `TestValidateRPC_CreateFromTemplate`.
+  Full suite: 333 passed.

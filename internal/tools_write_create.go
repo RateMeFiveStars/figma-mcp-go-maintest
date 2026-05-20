@@ -410,9 +410,9 @@ func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 	})
 
 	s.AddTool(mcp.NewTool("create_from_template",
-		mcp.WithDescription("Expand a built-in UI template into a full design-spec tree and create it on the canvas in one call. Templates: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid. Cheaper in tokens than writing the full spec tree yourself. Smart defaults + verify mode + @Name refs all still apply."),
-		mcp.WithString("template", mcp.Required(), mcp.Description("Template name. One of: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid.")),
-		mcp.WithObject("props", mcp.Description("Template props. See template docs for accepted keys (e.g. button: {label, variant, size}; card: {title, body, cta}; hero-section: {eyebrow, headline, subhead, primaryCta, secondaryCta}).")),
+		mcp.WithDescription("Expand a built-in UI template into a full design-spec tree and create it on the canvas in one call. Atomic templates: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid. Composite templates: dashboard-layout, data-table, form-stacked, empty-state, loading-state, error-state, bottom-nav, onboarding-wizard. Cheaper in tokens than writing the full spec tree yourself. Smart defaults + verify mode + @Name refs all still apply."),
+		mcp.WithString("template", mcp.Required(), mcp.Description("Template name. Atomic: button, card, nav-bar, form-field, list-item, modal-dialog, hero-section, feature-grid. Composite: dashboard-layout, data-table, form-stacked, empty-state, loading-state, error-state, bottom-nav, onboarding-wizard.")),
+		mcp.WithObject("props", mcp.Description("Template props. See template docs for accepted keys. Examples: button {label, variant, size}; card {title, body, cta}; dashboard-layout {title, sidebarItems[], stats[], width}; data-table {headers[], rows[][], zebra}; form-stacked {title, fields[{label, placeholder, required, helper, error}], submitLabel}; empty-state {glyph, title, body, cta}; bottom-nav {items[{label, icon, active}]}; onboarding-wizard {steps, current, title, body, nextLabel, backLabel}.")),
 		mcp.WithString("parentId", mcp.Description("Parent node ID in colon format. Defaults to current page.")),
 		mcp.WithString("mode", mcp.Description("append (default) or replace_by_name")),
 		mcp.WithBoolean("selectRoot", mcp.Description("Select the newly-created root node after creation.")),

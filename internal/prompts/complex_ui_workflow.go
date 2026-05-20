@@ -67,11 +67,20 @@ STEP 4 — SCREENS (batch)
   'component: "@Name"' plus 'componentProperties'.
 - Group screens onto a SECTION when you have more than 2. One section per
   feature area keeps the page navigable.
-- For common building blocks (button, card, nav-bar, form-field, list-item,
+- For ATOMIC building blocks (button, card, nav-bar, form-field, list-item,
   modal-dialog, hero-section, feature-grid), prefer create_from_template
   ({ template, props }) over hand-writing the spec — same defaults/verify
   apply, but you save tokens. Use the expanded spec inside a larger
   create_design_from_spec via 'children' when assembling whole screens.
+- For COMPOSITE screens, also prefer single-call composite templates:
+    dashboard-layout      — full sidebar + topbar + stats + body shell
+    data-table            — sticky-header table with zebra rows
+    form-stacked          — page-style form with fields + validation + CTA
+    empty-state / loading-state / error-state — centered status blocks
+    bottom-nav            — mobile tab bar
+    onboarding-wizard     — progress dots + step + Back/Next pair
+  Override only the props you care about (title, items, fields, etc.);
+  unspecified props get sensible placeholder content so you can iterate.
 
 STEP 5 — VERIFY
 - For each screen result, inspect data.verification.lint.fixableCodes.
