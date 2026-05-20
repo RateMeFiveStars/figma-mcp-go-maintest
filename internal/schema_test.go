@@ -2042,6 +2042,74 @@ func TestValidateRPC_AuditDesignState(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_ExportCode(t *testing.T) {
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing framework", params: nil, wantErr: true},
+		{name: "empty framework", params: map[string]interface{}{"framework": ""}, wantErr: true},
+		{name: "non-string framework", params: map[string]interface{}{"framework": 1}, wantErr: true},
+		{name: "valid react", params: map[string]interface{}{"framework": "react"}, wantErr: false},
+		{name: "valid html", params: map[string]interface{}{"framework": "html"}, wantErr: false},
+		{name: "valid vue", params: map[string]interface{}{"framework": "vue"}, wantErr: false},
+		{name: "valid swiftui", params: map[string]interface{}{"framework": "swiftui"}, wantErr: false},
+		{name: "unknown framework", params: map[string]interface{}{"framework": "flutter"}, wantErr: true},
+		{
+			name: "valid styling tailwind",
+			params: map[string]interface{}{
+				"framework": "react",
+				"styling":   "tailwind",
+			},
+			wantErr: false,
+		},
+		{
+			name: "invalid styling",
+			params: map[string]interface{}{
+				"framework": "react",
+				"styling":   "stylus",
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid nodeId",
+			params: map[string]interface{}{
+				"framework": "react",
+				"nodeId":    "4029:12345",
+			},
+			wantErr: false,
+		},
+		{
+			name: "invalid nodeId",
+			params: map[string]interface{}{
+				"framework": "react",
+				"nodeId":    "not-an-id",
+			},
+			wantErr: true,
+		},
+		{
+			name: "non-string componentName",
+			params: map[string]interface{}{
+				"framework":     "react",
+				"componentName": 42,
+			},
+			wantErr: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("export_code", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_AuditA11y(t *testing.T) {
 	cases := []struct {
 		name    string
