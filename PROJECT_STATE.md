@@ -419,3 +419,34 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   preserve-explicit, scalar + plain-object + array overrides, no
   responsive-key leak, no input mutation, error paths). Full suite:
   395 -> 411 passed.
+
+### PR12 — Plugin UI inspector panel (2026-05-19)
+
+- Plugin UI (`plugin/src/ui/App.svelte`) refactored from single
+  status pane into a 4-tab inspector:
+    Status — file/page/selection (existing behaviour)
+    Activity — recent write-tool calls via `get_activity_log`
+    Lint — `run_design_linter` on selection (or page) +
+      one-click `apply_linter_fixes` for fixable codes
+    DS — `list_default_design_system` summary +
+      `install_default_design_system` (idempotent)
+- New `ui-local-request` / `ui-local-response` channel in `main.ts`
+  lets the Svelte UI invoke local plugin tools without round-tripping
+  over WebSocket.  Local requestIds use the `inspector-` prefix so
+  the UI's existing relay logic does not forward them back to the
+  server, and responses come back tagged `ui-local-response` for
+  unambiguous routing.
+- Plugin window resized 320x230 -> 360x480 to fit the new panels.
+  Status payload now also carries `selectedNodeIds` so the Lint tab
+  can scope a run to the user's current selection.
+- New pure helper module `plugin/src/ui-helpers.ts` (formatters
+  testable without a Svelte runtime): `formatTimestamp`,
+  `formatActivityEntry`, `groupFindingsBySeverity`, `summariseDS`,
+  `newRequestId`.
+- Plugin tests: 17 new Vitest cases in `ui-helpers.test.ts`
+  (relative-time formatting at all scales, activity entry shape +
+  ok/fail variants + plural/single node + zero-duration omission,
+  severity bucketing with unknowns -> info, DS kind tally with
+  empty + 'unknown' fallback, request-ID uniqueness + prefix).
+  Full suite: 411 -> 428 passed.
+- Tool count unchanged (99) — the panel calls existing tools.
