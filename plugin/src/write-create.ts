@@ -26,6 +26,11 @@ import { applySmartDefaults } from "./smart-defaults";
 import { lintTree } from "./lint-engine";
 import { expandTemplate, TEMPLATE_NAMES } from "./templates";
 import {
+  buildResponsiveSpecs,
+  BREAKPOINTS,
+  type Breakpoint,
+} from "./responsive";
+import {
   installDefaultDesignSystem,
   listDefaultDesignSystem,
   uninstallDefaultDesignSystem,
@@ -477,6 +482,73 @@ export const handleWriteCreateRequest = async (request: any) => {
           ...result.data,
           template: p.template,
           templateNotes: expanded.notes,
+        },
+      };
+    }
+
+    case "create_responsive_screens": {
+      const p = request.params || {};
+      if (!p.spec || typeof p.spec !== "object") {
+        throw new Error("spec is required for create_responsive_screens");
+      }
+      const breakpoints: Breakpoint[] = Array.isArray(p.breakpoints)
+        ? p.breakpoints.filter(
+            (b: any): b is Breakpoint =>
+              typeof b === "string" && b in BREAKPOINTS,
+          )
+        : ["mobile", "tablet", "desktop"];
+      if (breakpoints.length === 0) {
+        throw new Error(
+          `breakpoints array contained no valid entries. Valid: ${Object.keys(BREAKPOINTS).join(", ")}`,
+        );
+      }
+      const built = buildResponsiveSpecs(p.spec, breakpoints);
+      const created: Array<{
+        breakpoint: Breakpoint;
+        rootId: string;
+        rootName: string;
+        width: number;
+        height: number;
+        verification?: any;
+      }> = [];
+      for (const { breakpoint, spec } of built) {
+        const forwarded: any = {
+          ...request,
+          type: "create_design_from_spec",
+          params: {
+            parentId: p.parentId,
+            mode: p.mode,
+            selectRoot: false,
+            scrollToRoot: false,
+            preview: p.preview,
+            verify: p.verify,
+            smartDefaults: p.smartDefaults,
+            smartDefaultsOptions: p.smartDefaultsOptions,
+            root: spec,
+          },
+        };
+        const result = await handleWriteCreateRequest(forwarded);
+        if (!result || !result.data) continue;
+        created.push({
+          breakpoint,
+          rootId: result.data.rootId,
+          rootName: result.data.rootName,
+          width: BREAKPOINTS[breakpoint].width,
+          height: BREAKPOINTS[breakpoint].height,
+          ...(result.data.verification
+            ? { verification: result.data.verification }
+            : {}),
+        });
+      }
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          breakpoints: created,
+          summary: {
+            total: created.length,
+            requested: breakpoints.length,
+          },
         },
       };
     }

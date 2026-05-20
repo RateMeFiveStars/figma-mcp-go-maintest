@@ -2042,6 +2042,86 @@ func TestValidateRPC_AuditDesignState(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_CreateResponsiveScreens(t *testing.T) {
+	validSpec := map[string]interface{}{"name": "Home", "type": "FRAME"}
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing spec", params: nil, wantErr: true},
+		{name: "spec wrong type", params: map[string]interface{}{"spec": "not an object"}, wantErr: true},
+		{name: "spec only — defaults to all 3 bps", params: map[string]interface{}{"spec": validSpec}, wantErr: false},
+		{
+			name: "breakpoints not an array",
+			params: map[string]interface{}{
+				"spec":        validSpec,
+				"breakpoints": "mobile",
+			},
+			wantErr: true,
+		},
+		{
+			name: "breakpoints empty array",
+			params: map[string]interface{}{
+				"spec":        validSpec,
+				"breakpoints": []interface{}{},
+			},
+			wantErr: true,
+		},
+		{
+			name: "breakpoint not a string",
+			params: map[string]interface{}{
+				"spec":        validSpec,
+				"breakpoints": []interface{}{"mobile", 42},
+			},
+			wantErr: true,
+		},
+		{
+			name: "unknown breakpoint",
+			params: map[string]interface{}{
+				"spec":        validSpec,
+				"breakpoints": []interface{}{"mobile", "watch"},
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid subset",
+			params: map[string]interface{}{
+				"spec":        validSpec,
+				"breakpoints": []interface{}{"mobile", "desktop"},
+			},
+			wantErr: false,
+		},
+		{
+			name: "invalid parentId",
+			params: map[string]interface{}{
+				"spec":     validSpec,
+				"parentId": "bad",
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid parentId",
+			params: map[string]interface{}{
+				"spec":     validSpec,
+				"parentId": "1:1",
+			},
+			wantErr: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("create_responsive_screens", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_CreateFromTemplate(t *testing.T) {
 	cases := []struct {
 		name    string
