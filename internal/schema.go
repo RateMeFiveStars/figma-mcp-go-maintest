@@ -320,6 +320,45 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "export_code":
+		fw, ok := params["framework"]
+		if !ok || fw == nil {
+			return "framework is required"
+		}
+		fwStr, ok := fw.(string)
+		if !ok || fwStr == "" {
+			return "framework must be a non-empty string"
+		}
+		switch fwStr {
+		case "react", "html", "vue", "swiftui":
+			// ok
+		default:
+			return fmt.Sprintf("framework must be one of react|html|vue|swiftui, got: %s", fwStr)
+		}
+		if v, ok := params["styling"]; ok && v != nil {
+			s, ok := v.(string)
+			if !ok {
+				return "styling must be a string"
+			}
+			if s != "" && s != "tailwind" && s != "css" && s != "inline" {
+				return fmt.Sprintf("styling must be one of tailwind|css|inline, got: %s", s)
+			}
+		}
+		if v, ok := params["nodeId"]; ok && v != nil {
+			s, ok := v.(string)
+			if !ok {
+				return "nodeId must be a string"
+			}
+			if s != "" && !ValidNodeID(s) {
+				return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+		if v, ok := params["componentName"]; ok && v != nil {
+			if _, ok := v.(string); !ok {
+				return "componentName must be a string"
+			}
+		}
+
 	case "audit_a11y":
 		if v, ok := params["nodeId"]; ok && v != nil {
 			s, ok := v.(string)

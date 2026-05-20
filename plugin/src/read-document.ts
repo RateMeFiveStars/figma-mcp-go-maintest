@@ -10,6 +10,7 @@ import { lintTree, applyLinterFix } from "./lint-engine";
 import { getActivityLog } from "./activity-log";
 import { gradeDesign, type GradeDimension } from "./design-grader";
 import { auditA11y } from "./a11y-audit";
+import { exportCode } from "./code-export";
 import {
   buildStyleIndex,
   snapToTokens,
@@ -837,6 +838,21 @@ export const handleReadDocumentRequest = async (request: any) => {
         type: request.type,
         requestId: request.requestId,
         data: log,
+      };
+    }
+
+    case "export_code": {
+      const p = request.params || {};
+      const report = await exportCode({
+        nodeId: typeof p.nodeId === "string" ? p.nodeId : undefined,
+        framework: p.framework as any,
+        styling: p.styling as any,
+        componentName: typeof p.componentName === "string" ? p.componentName : undefined,
+      });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: report,
       };
     }
 

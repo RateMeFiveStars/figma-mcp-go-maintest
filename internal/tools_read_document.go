@@ -359,6 +359,33 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("export_code",
+		mcp.WithDescription("Export a Figma subtree as source code for handoff. Walks the selected node (or `nodeId`) and emits framework-appropriate code: React JSX (with Tailwind arbitrary-value classes, inline style objects, or external CSS), HTML, Vue SFC, or a basic SwiftUI struct. Maps fills, strokes, corner radius, auto-layout (flex direction / gap / align / justify / wrap), padding, fixed width/height, and text styles (font family/weight/size/lineHeight/letterSpacing/align). Image fills emit <img> with a `placehold.co` placeholder and a warning so the consumer knows to export the asset. Returns { framework, styling, componentName, code, notes[] }. Tailwind output uses arbitrary-value syntax (bg-[#2563EB], p-[16px], rounded-[8px]) which is 100% accurate without a Tailwind config mapping."),
+		mcp.WithString("nodeId",
+			mcp.Description("Node ID (colon format) to export. Defaults to the first currently-selected node."),
+		),
+		mcp.WithString("framework",
+			mcp.Required(),
+			mcp.Description("Target framework: 'react' | 'html' | 'vue' | 'swiftui'."),
+		),
+		mcp.WithString("styling",
+			mcp.Description("Styling mode: 'tailwind' (default for react/html), 'inline', or 'css'. SwiftUI ignores this."),
+		),
+		mcp.WithString("componentName",
+			mcp.Description("Override the generated component name (defaults to PascalCased layer name)."),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		params := map[string]interface{}{}
+		for _, k := range []string{"nodeId", "framework", "styling", "componentName"} {
+			if v, ok := args[k].(string); ok && v != "" {
+				params[k] = v
+			}
+		}
+		resp, err := node.Send(ctx, "export_code", nil, params)
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("audit_a11y",
 		mcp.WithDescription("Run a WCAG 2.2 accessibility audit over a Figma subtree (or the current page when no nodeId is supplied). Checks text contrast against ancestor backgrounds (A11Y_CONTRAST_TEXT, AA 4.5:1 / 3.0:1 large or AAA 7.0:1 / 4.5:1 large), body text size >= 12pt (A11Y_TEXT_TOO_SMALL), touch-target size for interactively-named nodes (A11Y_TOUCH_TARGET_SMALL, AA >= 24x24 / AAA >= 44x44), heading-level skips when text styles are named Heading/H1..H6 (A11Y_HEADING_SKIP), and generic / missing image names (A11Y_IMAGE_NO_NAME). Returns { rootId, rootName, level, nodesScanned, findings[], summary{ total, bySeverity, byCode, passes[] } } so an agent can drive fix loops."),
 		mcp.WithString("nodeId",

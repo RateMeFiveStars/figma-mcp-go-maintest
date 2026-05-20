@@ -520,3 +520,47 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   heading-level extraction + invalid levels, touch-target
   thresholds, heading-skip gap math, summary buckets).
   Full suite: 453 -> 481 passed.
+
+### PR15 — export_code (React / HTML / Vue / SwiftUI) (2026-05-19)
+
+- New tool `export_code({ nodeId?, framework, styling?, componentName? })`
+  walks a Figma subtree and emits source code for handoff.
+- Two-stage pipeline keeps the emitters pure / unit-testable:
+    1. `figmaNodeToCodeNode(node)` walks the tree -> framework-agnostic
+       `CodeNode` IR.  Captures tag (semantic mapping by layer name +
+       node type), attrs, style map (fills, strokes, corner radius,
+       auto-layout flex direction / gap / align / justify / wrap,
+       padding, fixed width/height, text family/weight/size/lineHeight/
+       letterSpacing/align), children, text content.
+    2. Emitters (`emitReact`, `emitHTML`, `emitVue`, `emitSwiftUI`)
+       turn the IR into source code.  All four are string->string,
+       no figma.* imports.
+- Frameworks + styling:
+    react: tailwind (default) | inline | css
+    html : tailwind (default) | inline | css
+    vue  : tailwind | inline (default css emits inline for simplicity)
+    swiftui: ignores styling, maps to VStack/HStack/Text/.padding/
+             .background/.cornerRadius/.foregroundColor/.font.
+- Tailwind emission uses arbitrary-value syntax (bg-[#2563EB], p-[16px],
+  rounded-[8px]) so it is 100% accurate without a Tailwind config
+  mapping table.  Unit-less props (fontWeight, opacity, lineHeight)
+  are emitted without a px suffix.
+- Image fills emit <img> with a placehold.co src + a `notes` warning
+  so the consumer knows to export the asset separately.
+- Tool count: 101 -> 102.  New `TestValidateRPC_ExportCode` (13
+  sub-tests) covering framework/styling/nodeId/componentName accept
+  + reject paths.
+- Plugin tests: 25 new Vitest cases in `code-export.test.ts` covering
+  rgbToHex (rounding/clamping/brand blue), pascalCase, CSS object
+  emission (camel->kebab, px), tailwind entry mapping (color /
+  spacing / typography / flex / opacity / fontWeight unitless / unmapped
+  -> ''), styleObjectToTailwind drops unmapped silently,
+  figmaNodeToCodeNode (text -> p with color not bg; vertical
+  auto-layout -> flex-col with padding+gap+radius; semantic tag
+  detection for button/link/input/nav/header; invisible children
+  skipped; image fill -> img with placeholder; text family/weight/
+  lineHeight px+%/letterSpacing/textAlign), emitHTML (tailwind +
+  inline + html escaping + img/input self-close), emitReact (className
+  vs style={{...}}), emitVue SFC shape, emitSwiftUI VStack+padding+
+  font+HStack fallback.
+  Full suite: 481 -> 506 passed.
