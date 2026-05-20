@@ -63,12 +63,25 @@ func addDesignStrategy(s *server.MCPServer) {
    - Follow a consistent naming pattern (e.g., "Login Screen", "Logo Container", "Email Input")
    - Group related elements with meaningful names
 
-7. Layout & Auto-Layout:
-   - Always use auto-layout (layoutMode: VERTICAL or HORIZONTAL) for containers
-   - Use primaryAxisAlignItems and counterAxisAlignItems for alignment
-   - Use primaryAxisSizingMode: "AUTO" for content-hugging containers
-   - Use counterAxisSizingMode: "FIXED" for full-width elements
-   - Set individual padding: paddingTop, paddingRight, paddingBottom, paddingLeft
+7. Layout & Auto-Layout (CRITICAL — read this twice):
+   - EVERY FRAME / COMPONENT that has children MUST set a layoutMode.
+     Omitting layoutMode is the #1 cause of "everything is stacked in one
+     corner" — Figma defaults to free positioning and drops every child
+     at (0,0).
+   - Default to layoutMode: "VERTICAL" for screens, columns, lists, forms.
+   - Use layoutMode: "HORIZONTAL" for toolbars, rows of cards, button bars.
+   - Use layoutMode: "NONE" ONLY for free-positioning canvases (e.g. a map
+     with annotated overlays). Never leave layoutMode unset just because
+     you forgot.
+   - Use primaryAxisAlignItems and counterAxisAlignItems for alignment.
+   - Use primaryAxisSizingMode: "AUTO" for content-hugging containers.
+   - Use counterAxisSizingMode: "FIXED" for full-width elements.
+   - Set individual padding: paddingTop, paddingRight, paddingBottom, paddingLeft.
+   - Set itemSpacing for gap between children (use 8, 12, 16, 24).
+   - The plugin's linter will flag 'children_stacked_at_origin' (error
+     severity, fixable) if you forget — call apply_linter_fixes with
+     code 'children_stacked_at_origin' to auto-promote the parent to
+     VERTICAL auto-layout with 16px padding + 12px gap.
 
 8. Component Structure (Example Login Screen):
    - Login Screen (main frame, VERTICAL, 390x844)

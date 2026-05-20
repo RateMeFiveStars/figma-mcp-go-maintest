@@ -58,6 +58,18 @@ STEP 3 — COMPONENTS
   'overrides'. Do NOT recreate the same atom in every screen.
 
 STEP 4 — SCREENS (batch)
+
+CRITICAL RULE: every FRAME / COMPONENT that has 'children' MUST also have
+a layout mode. The cardinal sin is sending {type:"FRAME", children:[...]}
+without 'layout.layoutMode'. Figma treats that as free positioning and
+puts every child at (0,0), so the entire screen collapses into the
+top-left corner. Always include:
+    layout: { layoutMode: "VERTICAL" | "HORIZONTAL", ... }
+The plugin's smart-defaults will retro-fit auto-layout when you forget,
+but you should set it explicitly so YOU pick the right orientation and
+control padding/itemSpacing/sizing. Use layoutMode "NONE" ONLY when you
+genuinely need free positioning (e.g. a marker overlay on a map).
+
 - For each screen, call create_design_from_spec with:
     smartDefaults: true        (let the plugin backfill font/padding/colors)
     verify: true               (auto-screenshot + auto-lint after creation)
