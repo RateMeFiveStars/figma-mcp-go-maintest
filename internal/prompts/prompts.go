@@ -18,4 +18,5 @@ func RegisterAll(s *server.MCPServer) {
 	addGenerateTypeScale(s)
 	addGenerateComponentVariants(s)
 	addComplexUIWorkflow(s)
+	addNextStep(s)
 }
