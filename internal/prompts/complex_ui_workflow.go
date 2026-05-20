@@ -87,6 +87,13 @@ STEP 5 — VERIFY
 - If non-empty, call apply_linter_fixes({ nodeId: rootId, codes: <those> }).
 - Re-run run_design_linter once after fixes to confirm only intentional
   warnings remain (e.g. contrast errors on illustrations are usually OK).
+- Call snap_to_tokens({ nodeId: rootId }) to detect inline colors / fonts
+  that already match a local paint or text style. Each finding carries
+  the matching style's id+name; bind via fillStyleId / strokeStyleId /
+  textStyleId so the screen reuses the design system instead of carrying
+  hard-coded values. (Especially important after install_default_design_system
+  — a screen that was created before tokens existed will not bind
+  automatically.)
 - Then call grade_design({ nodeId: rootId }) to score the screen on 5
   AESTHETIC dimensions the linter cannot see — typography hierarchy,
   color palette health, spacing rhythm, visual hierarchy / CTA strength,
@@ -95,6 +102,13 @@ STEP 5 — VERIFY
   primary CTA visually heavier, collapse a fragmented palette, snap
   spacing to the 4/8 base scale), then re-grade. Stop iterating when the
   overall score is ≥ 85 (letter A- or better) or after 3 iterations.
+- After ALL screens are graded, call audit_consistency({ rootIds: [...] })
+  with every screen ID. This catches cross-screen divergences the
+  per-screen passes cannot: different primary colors between Screen A
+  and Screen B, mixed fonts, conflicting spacing scales, mismatched
+  radii. Apply the suggested fixes (typically choosing one canonical
+  value per divergence and updating the others) and re-audit until the
+  divergences list is empty.
 - Optionally call get_screenshot on each root to attach to the response.
 
 STEP 6 — SAVE STATE

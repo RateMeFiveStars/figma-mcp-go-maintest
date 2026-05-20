@@ -1505,6 +1505,56 @@ func TestValidateRPC_RunDesignLinter(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_SnapToTokens(t *testing.T) {
+	cases := []struct {
+		name    string
+		nodeIDs []string
+		wantErr bool
+	}{
+		{name: "missing nodeId", nodeIDs: nil, wantErr: true},
+		{name: "invalid nodeId", nodeIDs: []string{"bad"}, wantErr: true},
+		{name: "empty nodeId", nodeIDs: []string{""}, wantErr: true},
+		{name: "valid nodeId", nodeIDs: []string{"1:1"}, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("snap_to_tokens", tc.nodeIDs, nil)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
+func TestValidateRPC_AuditConsistency(t *testing.T) {
+	cases := []struct {
+		name    string
+		nodeIDs []string
+		wantErr bool
+	}{
+		{name: "missing rootIds", nodeIDs: nil, wantErr: true},
+		{name: "empty rootIds", nodeIDs: []string{}, wantErr: true},
+		{name: "single valid id", nodeIDs: []string{"1:1"}, wantErr: false},
+		{name: "two valid ids", nodeIDs: []string{"1:1", "2:1"}, wantErr: false},
+		{name: "second id empty", nodeIDs: []string{"1:1", ""}, wantErr: true},
+		{name: "second id invalid", nodeIDs: []string{"1:1", "bad"}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("audit_consistency", tc.nodeIDs, nil)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_GradeDesign(t *testing.T) {
 	cases := []struct {
 		name    string

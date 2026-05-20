@@ -9,6 +9,11 @@ import { readAIState } from "./ai-state";
 import { lintTree, applyLinterFix } from "./lint-engine";
 import { getActivityLog } from "./activity-log";
 import { gradeDesign, type GradeDimension } from "./design-grader";
+import {
+  buildStyleIndex,
+  snapToTokens,
+  auditConsistency,
+} from "./token-snap";
 
 export const handleReadDocumentRequest = async (request: any) => {
   switch (request.type) {
@@ -609,6 +614,79 @@ export const handleReadDocumentRequest = async (request: any) => {
         type: request.type,
         requestId: request.requestId,
         data: grade,
+      };
+    }
+
+    case "snap_to_tokens": {
+      const params = request.params || {};
+      const nodeId = params.nodeId;
+      if (!nodeId) throw new Error("nodeId is required for snap_to_tokens");
+      const root = await figma.getNodeByIdAsync(nodeId);
+      if (!root) throw new Error(`Node not found: ${nodeId}`);
+
+      const index = buildStyleIndex(figma);
+      const findings = snapToTokens(root as any, index);
+      const bySeverity = findings.reduce<Record<string, number>>((acc, f) => {
+        acc[f.severity] = (acc[f.severity] || 0) + 1;
+        return acc;
+      }, {});
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          rootId: (root as any).id,
+          rootName: (root as any).name,
+          findings,
+          summary: {
+            total: findings.length,
+            bySeverity,
+            stylesIndexed: {
+              paints: index.paints.length,
+              texts: index.texts.length,
+            },
+          },
+        },
+      };
+    }
+
+    case "audit_consistency": {
+      const params = request.params || {};
+      const rawIds = params.rootIds;
+      if (!Array.isArray(rawIds) || rawIds.length === 0) {
+        throw new Error("rootIds array is required for audit_consistency");
+      }
+      const roots: any[] = [];
+      const missing: string[] = [];
+      for (const id of rawIds) {
+        if (typeof id !== "string" || !id) continue;
+        const n = await figma.getNodeByIdAsync(id);
+        if (n) roots.push(n);
+        else missing.push(id);
+      }
+      if (roots.length === 0) {
+        throw new Error(
+          `No nodes resolved from rootIds. Missing: ${missing.join(", ")}`,
+        );
+      }
+      const report = auditConsistency(roots);
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          ...report,
+          missing,
+          summary: {
+            screens: report.screens.length,
+            divergences: report.divergences.length,
+            bySeverity: report.divergences.reduce<Record<string, number>>(
+              (acc, d) => {
+                acc[d.severity] = (acc[d.severity] || 0) + 1;
+                return acc;
+              },
+              {},
+            ),
+          },
+        },
       };
     }
 

@@ -75,6 +75,27 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "snap_to_tokens":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+
+	case "audit_consistency":
+		if len(nodeIDs) == 0 {
+			return "rootIds array is required"
+		}
+		for i, id := range nodeIDs {
+			if id == "" {
+				return fmt.Sprintf("rootIds[%d] is empty", i)
+			}
+			if !ValidNodeID(id) {
+				return fmt.Sprintf("rootIds[%d] must use colon format e.g. 4029:12345, got: %s", i, id)
+			}
+		}
+
 	case "apply_linter_fixes":
 		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
 			return "nodeId is required"
