@@ -217,6 +217,45 @@ const lintNode = (n: any, parent: any, findings: LintFinding[]) => {
     }
   }
 
+  // ── Stacked-at-corner detection ──────────────────────────────────────────
+  // Final safety net for the "AI created a screen but everything is in one
+  // corner" failure mode. If a free-positioning container (layoutMode = NONE)
+  // has 2+ visible children that all share the same (x,y), we know they are
+  // overlapping. Flag as error so verify mode catches it even when smart
+  // defaults were bypassed.
+  if (
+    (n.type === "FRAME" || n.type === "COMPONENT" || n.type === "INSTANCE") &&
+    (!n.layoutMode || n.layoutMode === "NONE") &&
+    Array.isArray(n.children)
+  ) {
+    const visible = n.children.filter((c: any) => c && c.visible !== false);
+    if (visible.length >= 2) {
+      const samePos = visible.every(
+        (c: any) =>
+          typeof c.x === "number" &&
+          typeof c.y === "number" &&
+          Math.abs(c.x - visible[0].x) < 0.5 &&
+          Math.abs(c.y - visible[0].y) < 0.5,
+      );
+      if (samePos) {
+        findings.push({
+          ...base,
+          code: "children_stacked_at_origin",
+          severity: "error",
+          issue: `${visible.length} children all overlap at (${visible[0].x}, ${visible[0].y}) — they are stacked on top of each other`,
+          suggestion:
+            "Enable auto-layout on this frame (VERTICAL or HORIZONTAL) so children flow instead of overlapping. Use apply_linter_fixes to fix automatically.",
+          fixable: true,
+          details: {
+            stackedCount: visible.length,
+            origin: { x: visible[0].x, y: visible[0].y },
+            suggested: "VERTICAL",
+          },
+        });
+      }
+    }
+  }
+
   if ("children" in n && Array.isArray(n.children)) {
     for (const child of n.children) lintNode(child, n, findings);
   }
@@ -272,6 +311,28 @@ export const applyLinterFix = (
         node.layoutMode = orientation;
         if ("itemSpacing" in node && (node.itemSpacing == null || node.itemSpacing <= 0)) {
           node.itemSpacing = 8;
+        }
+        return { applied: true };
+      } catch (e) {
+        return { applied: false, note: e instanceof Error ? e.message : String(e) };
+      }
+    }
+    case "children_stacked_at_origin": {
+      // Promote to auto-layout so the overlapping children flow instead of
+      // stacking. Default to VERTICAL — the most common layout for screens.
+      if (!("layoutMode" in node)) return { applied: false, note: "no layoutMode" };
+      const orientation =
+        details && details.suggested === "HORIZONTAL" ? "HORIZONTAL" : "VERTICAL";
+      try {
+        node.layoutMode = orientation;
+        if ("paddingTop" in node && (node.paddingTop == null || node.paddingTop === 0)) {
+          node.paddingTop = 16;
+          node.paddingRight = 16;
+          node.paddingBottom = 16;
+          node.paddingLeft = 16;
+        }
+        if ("itemSpacing" in node && (node.itemSpacing == null || node.itemSpacing <= 0)) {
+          node.itemSpacing = 12;
         }
         return { applied: true };
       } catch (e) {

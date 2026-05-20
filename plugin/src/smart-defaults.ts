@@ -44,6 +44,27 @@ const isAutoLayoutFrame = (spec: any) => {
   );
 };
 
+// True when the spec is a container that can host an auto-layout. We force
+// auto-layout on these when children are present so weaker models cannot
+// produce a stack-at-(0,0) collapsed layout.
+const isContainer = (spec: any) =>
+  spec && (spec.type === "FRAME" || spec.type === "COMPONENT");
+
+// Heuristic: VERTICAL when children explicitly stack down the y-axis,
+// HORIZONTAL when they line up across x, else VERTICAL (safest default for
+// most UI surfaces — forms, cards, list items, content columns).
+const inferOrientation = (children: any[]): "VERTICAL" | "HORIZONTAL" => {
+  const visible = children.filter((c) => c && c.visible !== false);
+  if (visible.length < 2) return "VERTICAL";
+  const yCoords = visible.map((c) => (typeof c.y === "number" ? c.y : 0));
+  const xCoords = visible.map((c) => (typeof c.x === "number" ? c.x : 0));
+  const ySpread = Math.max(...yCoords) - Math.min(...yCoords);
+  const xSpread = Math.max(...xCoords) - Math.min(...xCoords);
+  if (ySpread > xSpread) return "VERTICAL";
+  if (xSpread > ySpread) return "HORIZONTAL";
+  return "VERTICAL";
+};
+
 const hasFill = (spec: any) => {
   if (typeof spec.fillColor === "string" && spec.fillColor) return true;
   if (typeof spec.fillStyleId === "string" && spec.fillStyleId) return true;
@@ -80,6 +101,61 @@ const visit = (
           `TEXT '${spec.text.slice(0, 24)}': no fill — defaulted to ${opts.textColor}.`,
         );
       }
+    }
+  }
+
+  // ── FORCE auto-layout when a container has children but no layoutMode ──
+  // Without this, AI specs that omit `layoutMode` end up as Figma frames with
+  // layoutMode = "NONE". Figma puts each new child at (0,0), so the whole
+  // composition collapses into the top-left corner. This is the #1 cause of
+  // "AI made a screen but everything is stacked" bug reports.
+  //
+  // We only override when the spec has NO layout intent at all — if the
+  // caller set any layoutMode anywhere, we respect it.
+  if (
+    isContainer(spec) &&
+    Array.isArray(spec.children) &&
+    spec.children.length >= 1 &&
+    !isAutoLayoutFrame(spec)
+  ) {
+    const explicitNone =
+      spec.layoutMode === "NONE" ||
+      (spec.layout && spec.layout.layoutMode === "NONE");
+    if (!explicitNone) {
+      const orientation = inferOrientation(spec.children);
+      const layout = spec.layout || (spec.layout = {});
+      layout.layoutMode = orientation;
+      layout.paddingTop = layout.paddingTop ?? opts.padding;
+      layout.paddingRight = layout.paddingRight ?? opts.padding;
+      layout.paddingBottom = layout.paddingBottom ?? opts.padding;
+      layout.paddingLeft = layout.paddingLeft ?? opts.padding;
+      if (spec.children.length > 1 && layout.itemSpacing == null) {
+        layout.itemSpacing = opts.itemSpacing;
+      }
+      // Sizing: respect explicit width/height by switching that axis to
+      // FIXED. The other axis HUGs content. This lets a 1200x800 dashboard
+      // root keep its 1200x800 bounds while interior columns hug their
+      // content automatically.
+      const hasW = typeof spec.width === "number" && spec.width > 0;
+      const hasH = typeof spec.height === "number" && spec.height > 0;
+      if (orientation === "VERTICAL") {
+        layout.primaryAxisSizingMode =
+          layout.primaryAxisSizingMode ?? (hasH ? "FIXED" : "AUTO");
+        layout.counterAxisSizingMode =
+          layout.counterAxisSizingMode ?? (hasW ? "FIXED" : "AUTO");
+      } else {
+        layout.primaryAxisSizingMode =
+          layout.primaryAxisSizingMode ?? (hasW ? "FIXED" : "AUTO");
+        layout.counterAxisSizingMode =
+          layout.counterAxisSizingMode ?? (hasH ? "FIXED" : "AUTO");
+      }
+      notes.push(
+        `${spec.type} '${spec.name || "?"}': no layoutMode + ${
+          spec.children.length
+        } children — forced ${orientation} auto-layout (padding ${
+          opts.padding
+        }px, gap ${opts.itemSpacing}px). This is the fix for the stacked-at-corner bug; pass layoutMode explicitly to override.`,
+      );
     }
   }
 

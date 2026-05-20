@@ -331,6 +331,69 @@ describe("create_design_from_spec", () => {
     expect(currentPage.children[0]).not.toBe(oldRoot);
     expect(currentPage.children[0].name).toBe("Dashboard");
   });
+
+  // ── Regression: stacked-at-corner bug ─────────────────────────────────
+  // The real-world AI failure mode: caller hands us a FRAME with children
+  // but no layoutMode anywhere. Before the smart-defaults fix the resulting
+  // Figma frame had layoutMode=NONE and every child was placed at (0,0),
+  // collapsing the entire screen into the top-left corner.
+  it("regression: applies auto-layout when AI omits layoutMode so children do not collapse to (0,0)", async () => {
+    await handleWriteCreateRequest(
+      makeRequest("create_design_from_spec", [], {
+        root: {
+          type: "FRAME",
+          name: "Login",
+          width: 1200,
+          height: 800,
+          children: [
+            { type: "TEXT", text: "Sign in" },
+            { type: "FRAME", name: "Email field", width: 320, height: 48 },
+            { type: "FRAME", name: "Password field", width: 320, height: 48 },
+            { type: "FRAME", name: "Submit", width: 320, height: 48 },
+          ],
+        },
+      }),
+    );
+
+    const root = currentPage.children[0];
+    // The fix forces auto-layout so the frame is no longer free-positioning.
+    expect(root.layoutMode).not.toBe("NONE");
+    expect(["VERTICAL", "HORIZONTAL"]).toContain(root.layoutMode);
+    // Padding + spacing were also filled in so the layout is not glued to
+    // the edges with everything kissing each other.
+    expect(root.paddingTop).toBe(16);
+    expect(root.paddingLeft).toBe(16);
+    expect(root.itemSpacing).toBe(12);
+    expect(root.children).toHaveLength(4);
+  });
+
+  // Verify mode should additionally surface a lint pass so the AI can see
+  // that no layout problems were left behind.
+  it("regression: verify mode reports clean lint after auto-layout fallback fires", async () => {
+    const res = await handleWriteCreateRequest(
+      makeRequest("create_design_from_spec", [], {
+        verify: true,
+        root: {
+          type: "FRAME",
+          name: "Card",
+          width: 320,
+          height: 240,
+          children: [
+            { type: "TEXT", text: "Title" },
+            { type: "TEXT", text: "Description" },
+            { type: "FRAME", name: "Actions", width: 80, height: 32 },
+          ],
+        },
+      }),
+    );
+    expect(res?.data?.verification).toBeDefined();
+    // No missing_autolayout finding should be present since we forced it.
+    const findings = res?.data?.verification?.lint?.findings ?? [];
+    const missing = findings.filter(
+      (f: any) => f.code === "missing_autolayout",
+    );
+    expect(missing).toEqual([]);
+  });
 });
 
 // ── create_component ──────────────────────────────────────────────────────────

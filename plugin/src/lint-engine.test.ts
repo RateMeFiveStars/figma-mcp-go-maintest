@@ -175,9 +175,81 @@ describe("applyLinterFix", () => {
     expect(node.itemSpacing).toBe(8);
   });
 
+  it("auto-fixes children_stacked_at_origin by promoting to vertical auto-layout with padding + gap", () => {
+    const node: any = {
+      layoutMode: "NONE",
+      paddingTop: 0,
+      paddingRight: 0,
+      paddingBottom: 0,
+      paddingLeft: 0,
+      itemSpacing: 0,
+    };
+    const res = applyLinterFix(node, "children_stacked_at_origin", {
+      suggested: "VERTICAL",
+    });
+    expect(res.applied).toBe(true);
+    expect(node.layoutMode).toBe("VERTICAL");
+    expect(node.paddingTop).toBe(16);
+    expect(node.paddingLeft).toBe(16);
+    expect(node.itemSpacing).toBe(12);
+  });
+
   it("returns applied=false when code has no auto-fix", () => {
     const res = applyLinterFix({}, "meaningless_name", {});
     expect(res.applied).toBe(false);
+  });
+});
+
+describe("lintTree: stacked-at-origin detection", () => {
+  it("flags a free-positioning frame whose children all sit at (0,0)", () => {
+    const root = FRAME({
+      name: "Login",
+      layoutMode: "NONE",
+      children: [
+        RECT({ id: "rect:a", name: "Email", x: 0, y: 0 }),
+        RECT({ id: "rect:b", name: "Password", x: 0, y: 0 }),
+        RECT({ id: "rect:c", name: "Submit", x: 0, y: 0 }),
+      ],
+    });
+    const findings = lintTree(root);
+    const stacked = findings.filter(
+      (f) => f.code === "children_stacked_at_origin",
+    );
+    expect(stacked).toHaveLength(1);
+    expect(stacked[0].severity).toBe("error");
+    expect(stacked[0].fixable).toBe(true);
+    expect((stacked[0].details as any).stackedCount).toBe(3);
+  });
+
+  it("does NOT flag children that have distinct positions", () => {
+    const root = FRAME({
+      name: "Layout",
+      layoutMode: "NONE",
+      children: [
+        RECT({ id: "rect:a", x: 0, y: 0 }),
+        RECT({ id: "rect:b", x: 0, y: 120 }),
+        RECT({ id: "rect:c", x: 0, y: 240 }),
+      ],
+    });
+    const findings = lintTree(root);
+    expect(findings.some((f) => f.code === "children_stacked_at_origin")).toBe(
+      false,
+    );
+  });
+
+  it("does NOT flag children inside an auto-layout parent", () => {
+    const root = FRAME({
+      name: "Auto",
+      layoutMode: "VERTICAL",
+      children: [
+        RECT({ id: "rect:a", x: 0, y: 0 }),
+        RECT({ id: "rect:b", x: 0, y: 0 }),
+      ],
+    });
+    const findings = lintTree(root);
+    expect(findings.some((f) => f.code === "children_stacked_at_origin")).toBe(
+      false,
+    );
   });
 });
 
