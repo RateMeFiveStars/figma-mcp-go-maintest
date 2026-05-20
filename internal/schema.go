@@ -271,6 +271,47 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "create_responsive_screens":
+		raw, ok := params["spec"]
+		if !ok || raw == nil {
+			return "spec is required"
+		}
+		if _, ok := raw.(map[string]interface{}); !ok {
+			return "spec must be an object"
+		}
+		if raw, ok := params["breakpoints"]; ok && raw != nil {
+			arr, ok := raw.([]interface{})
+			if !ok {
+				return "breakpoints must be an array of strings"
+			}
+			if len(arr) == 0 {
+				return "breakpoints array must not be empty"
+			}
+			validBreakpoints := map[string]bool{
+				"mobile":  true,
+				"tablet":  true,
+				"desktop": true,
+			}
+			for i, v := range arr {
+				s, ok := v.(string)
+				if !ok {
+					return fmt.Sprintf("breakpoints[%d] must be a string", i)
+				}
+				if !validBreakpoints[s] {
+					return fmt.Sprintf("breakpoints[%d] must be one of mobile|tablet|desktop, got: %s", i, s)
+				}
+			}
+		}
+		if raw, ok := params["parentId"]; ok && raw != nil {
+			s, ok := raw.(string)
+			if !ok {
+				return "parentId must be a string"
+			}
+			if s != "" && !ValidNodeID(s) {
+				return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+
 	case "install_default_design_system",
 		"list_default_design_system",
 		"uninstall_default_design_system":

@@ -427,6 +427,28 @@ func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("create_responsive_screens",
+		mcp.WithDescription("Take one design spec and create N copies — one per breakpoint — each pre-sized with the canonical width / height / column-grid for that breakpoint. Breakpoints: mobile (375x812, 4 col), tablet (768x1024, 8 col), desktop (1440x900, 12 col). The base spec may include a `responsive` key with per-breakpoint overrides (e.g. {mobile: {paddingLeft: 16}, desktop: {paddingLeft: 64}}); arrays are REPLACED not merged. Each created screen gets `<name> · <Mobile|Tablet|Desktop>` suffix in the layers panel. Returns array of created roots with rootId, rootName, width, height per breakpoint. Use after install_default_design_system + create_from_template to scaffold multi-viewport flows in a single call instead of N create_design_from_spec calls."),
+		mcp.WithObject("spec",
+			mcp.Required(),
+			mcp.Description("Base design-spec tree (same shape as create_design_from_spec.root). May include an optional `responsive` key for per-breakpoint overrides."),
+		),
+		mcp.WithArray("breakpoints",
+			mcp.Description("Subset of breakpoints to create. Defaults to all three: ['mobile', 'tablet', 'desktop']. Order is preserved."),
+			mcp.Items(map[string]any{"type": "string", "enum": []string{"mobile", "tablet", "desktop"}}),
+		),
+		mcp.WithString("parentId", mcp.Description("Optional parent node ID. Defaults to current page.")),
+		mcp.WithString("mode", mcp.Description("append (default) or replace_by_name (applied per-screen)")),
+		mcp.WithBoolean("preview", mcp.Description("Return PNG previews for each new root.")),
+		mcp.WithBoolean("verify", mcp.Description("Auto-screenshot + auto-lint each new subtree.")),
+		mcp.WithBoolean("smartDefaults", mcp.Description("Apply smart defaults to every breakpoint (default true).")),
+		mcp.WithObject("smartDefaultsOptions", mcp.Description("Smart defaults overrides; applied identically to every breakpoint.")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "create_responsive_screens", nil, params)
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("install_default_design_system",
 		mcp.WithDescription("Seed a default design system into the current Figma file: paint styles (Primary, Surface, Text, Border, Status), text styles (Display, Heading, Body, Caption, Code), effect styles (Card / Modal shadow, Focus glow), grid styles (12 col web, 4 col mobile, 8pt baseline), component atoms (Button Primary/Secondary/Ghost, Input, Card, Avatar, Tag), and a Tokens variable collection with Light + Dark modes. All names are prefixed with the supplied namespace (default 'Devin/'). Idempotent — running again returns existing IDs instead of creating duplicates. After install, reference items with @Name e.g. fillStyleId: '@Devin/Primary/500' or component: '@Devin/Button/Primary'."),
 		mcp.WithString("namespace", mcp.Description("Namespace prefix for all created styles/components/variables. Defaults to 'Devin'. Must not contain '/'.")),

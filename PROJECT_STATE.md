@@ -391,3 +391,31 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   zero-preservation, pattern extraction with deep clone + TEXT
   capture + empty-array omission, constant exports). Full suite:
   372 -> 395 passed.
+
+### PR11 — Responsive multi-breakpoint (2026-05-19)
+
+- New tool `create_responsive_screens({ spec, breakpoints?, parentId?,
+  ...createOpts })` produces N copies of one design spec — one per
+  breakpoint — pre-sized with the canonical width / height / column
+  grid for that viewport, all in a single tool call.
+- Breakpoint descriptors (`plugin/src/responsive.ts`):
+    mobile  — 375 x 812,  4-col grid, 16px margin, 16px gutter
+    tablet  — 768 x 1024, 8-col grid, 32px margin, 16px gutter
+    desktop — 1440 x 900, 12-col grid, 64px margin, 24px gutter
+- Base spec may include a `responsive` key with per-breakpoint overrides
+  (e.g. `responsive: { mobile: {paddingLeft: 16}, desktop: {paddingLeft:
+  64} }`). Plain-object overrides are recursively merged; arrays are
+  REPLACED so callers can swap children lists per breakpoint without
+  fighting the merger.
+- Each produced screen is renamed `<Base> · <Mobile|Tablet|Desktop>`
+  so the Figma layers panel groups them cleanly. The plugin reuses the
+  full `create_design_from_spec` pipeline per breakpoint, so smart
+  defaults, @Name refs, verify mode, and per-screen lint all keep
+  working without duplication.
+- Tool count: 98 -> 99. `TestToolSchemas_AllToolsRegistered` bumped to
+  99. New `TestValidateRPC_CreateResponsiveScreens` (10 sub-tests).
+- Plugin tests: 16 new Vitest cases in `responsive.test.ts` (default
+  breakpoint set, label suffix, width/height/grid backfill,
+  preserve-explicit, scalar + plain-object + array overrides, no
+  responsive-key leak, no input mutation, error paths). Full suite:
+  395 -> 411 passed.
