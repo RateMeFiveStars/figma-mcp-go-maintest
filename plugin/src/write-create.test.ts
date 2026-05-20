@@ -57,6 +57,7 @@ describe("create_design_from_spec", () => {
     height: defaults.height ?? 100,
     fills: [],
     strokes: [],
+    effects: [],
     fillStyleId: "",
     strokeStyleId: "",
     children: [] as any[],
@@ -365,6 +366,91 @@ describe("create_design_from_spec", () => {
     expect(root.paddingLeft).toBe(16);
     expect(root.itemSpacing).toBe(12);
     expect(root.children).toHaveLength(4);
+  });
+
+  // ── Regression: PR21 — strict Paint / Effect validation broke real specs ─
+  // Real-world AI activity log showed two distinct failures:
+  //   create_screens: "fills: Expected object, received string at index 0"
+  //   create_design_from_spec: "effects: Required blendMode, visible missing"
+  // Both shapes are natural for an LLM to emit, and both are now normalized
+  // before being handed to the Figma API.
+  it("regression: accepts AI shorthand `fills: ['#FFFFFF']` without throwing", async () => {
+    await handleWriteCreateRequest(
+      makeRequest("create_design_from_spec", [], {
+        smartDefaults: false,
+        root: {
+          type: "FRAME",
+          name: "Home Page",
+          layoutMode: "VERTICAL",
+          width: 1440,
+          fills: ["#FFFFFF"],
+          children: [
+            { type: "FRAME", name: "Header", fills: ["#FFFFFF"], width: 1440, height: 72 },
+          ],
+        },
+      }),
+    );
+
+    const root = currentPage.children[0];
+    expect(root.fills).toHaveLength(1);
+    expect(root.fills[0].type).toBe("SOLID");
+    expect(root.fills[0].color.r).toBeCloseTo(1);
+    expect(root.fills[0].color.g).toBeCloseTo(1);
+    expect(root.fills[0].color.b).toBeCloseTo(1);
+    expect(root.children[0].fills[0].type).toBe("SOLID");
+  });
+
+  it("regression: accepts DROP_SHADOW effects missing `visible` and `blendMode`", async () => {
+    await handleWriteCreateRequest(
+      makeRequest("create_design_from_spec", [], {
+        smartDefaults: false,
+        root: {
+          type: "FRAME",
+          name: "Header",
+          layoutMode: "HORIZONTAL",
+          width: 1440,
+          height: 72,
+          fillColor: "#FFFFFF",
+          effects: [
+            {
+              type: "DROP_SHADOW",
+              color: { r: 0, g: 0, b: 0, a: 0.08 },
+              offset: { x: 0, y: 2 },
+              radius: 8,
+            },
+          ],
+        },
+      }),
+    );
+
+    const root = currentPage.children[0];
+    expect(root.effects).toHaveLength(1);
+    expect(root.effects[0].type).toBe("DROP_SHADOW");
+    expect(root.effects[0].visible).toBe(true);
+    expect(root.effects[0].blendMode).toBe("NORMAL");
+    expect(root.effects[0].spread).toBe(0);
+  });
+
+  it("regression: accepts string-array strokes the same way as string-array fills", async () => {
+    await handleWriteCreateRequest(
+      makeRequest("create_design_from_spec", [], {
+        smartDefaults: false,
+        root: {
+          type: "FRAME",
+          name: "Card",
+          layoutMode: "VERTICAL",
+          width: 200,
+          height: 100,
+          strokes: ["#E5E7EB"],
+          strokeWeight: 1,
+        },
+      }),
+    );
+
+    const root = currentPage.children[0];
+    expect(root.strokes).toHaveLength(1);
+    expect(root.strokes[0].type).toBe("SOLID");
+    expect(root.strokes[0].color.r).toBeCloseTo(229 / 255);
   });
 
   // Verify mode should additionally surface a lint pass so the AI can see
