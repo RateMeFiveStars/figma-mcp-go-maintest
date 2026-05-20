@@ -554,6 +554,126 @@ export const handleWriteCreateRequest = async (request: any) => {
       };
     }
 
+    case "create_screens": {
+      const p = request.params || {};
+      if (!Array.isArray(p.screens) || p.screens.length === 0) {
+        throw new Error(
+          "screens[] is required and must contain at least one { name, spec } entry",
+        );
+      }
+      const parent = await getParentNode(p.parentId);
+
+      // Compute a starting x for auto-arrange so screens don't stack on
+      // top of each other.  We start to the right of the rightmost child
+      // already in the parent (falling back to 0) and add `gap` between
+      // each new screen.
+      const arrange = p.arrange !== false; // default true
+      const gap = typeof p.gap === "number" && p.gap >= 0 ? p.gap : 80;
+      let cursorX = 0;
+      let baseY = 0;
+      if (arrange && "children" in (parent as any)) {
+        const children: SceneNode[] = (parent as any).children || [];
+        for (const c of children) {
+          const cx = (c as any).x || 0;
+          const cw = (c as any).width || 0;
+          if (cx + cw > cursorX) cursorX = cx + cw;
+          if ((c as any).y && (c as any).y < baseY) baseY = (c as any).y;
+        }
+        if (cursorX > 0) cursorX += gap;
+      }
+
+      const created: Array<{
+        index: number;
+        name: string;
+        rootId: string;
+        rootName: string;
+        type: string;
+        bounds: any;
+        verification?: any;
+        warnings?: string[];
+        defaultsApplied?: string[];
+      }> = [];
+      const allWarnings: string[] = [];
+      const sharedRefMap: Record<string, string> = {};
+
+      for (let i = 0; i < p.screens.length; i++) {
+        const entry = p.screens[i];
+        if (!entry || typeof entry !== "object" || !entry.spec) {
+          throw new Error(
+            `screens[${i}] must be an object containing { name, spec }`,
+          );
+        }
+        // The caller can override per-screen, otherwise inherit batch flags.
+        const screenSpec = { ...entry.spec };
+        if (entry.name && !screenSpec.name) screenSpec.name = entry.name;
+        const forwarded: any = {
+          ...request,
+          type: "create_design_from_spec",
+          params: {
+            parentId: p.parentId,
+            mode: entry.mode ?? p.mode,
+            selectRoot: false,
+            scrollToRoot: false,
+            preview: false,
+            verify: p.verify === true,
+            smartDefaults: p.smartDefaults,
+            smartDefaultsOptions: p.smartDefaultsOptions,
+            root: screenSpec,
+          },
+        };
+        const result = await handleWriteCreateRequest(forwarded);
+        if (!result || !result.data) continue;
+        // Merge refMap so later screens can reference earlier ones by
+        // temporary spec ID — caller can wire cross-screen links.
+        if (result.data.refMap) {
+          for (const k of Object.keys(result.data.refMap)) {
+            sharedRefMap[k] = result.data.refMap[k];
+          }
+        }
+        if (Array.isArray(result.data.warnings)) {
+          for (const w of result.data.warnings) allWarnings.push(w);
+        }
+        const root = (await figma.getNodeByIdAsync(result.data.rootId)) as any;
+        if (arrange && root && typeof root.x === "number") {
+          root.x = cursorX;
+          root.y = baseY;
+          cursorX += (root.width || 0) + gap;
+        }
+        created.push({
+          index: i,
+          name: entry.name || result.data.name,
+          rootId: result.data.rootId,
+          rootName: result.data.name,
+          type: result.data.type,
+          bounds: result.data.bounds,
+          ...(result.data.verification
+            ? { verification: result.data.verification }
+            : {}),
+          ...(result.data.defaultsApplied
+            ? { defaultsApplied: result.data.defaultsApplied }
+            : {}),
+        });
+      }
+
+      figma.commitUndo();
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          screens: created,
+          summary: {
+            total: created.length,
+            requested: p.screens.length,
+            warnings: allWarnings.length,
+            arranged: arrange,
+            gap,
+          },
+          refMap: sharedRefMap,
+          ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
+        },
+      };
+    }
+
     case "import_brand": {
       const p = request.params || {};
       const report = await importBrand({

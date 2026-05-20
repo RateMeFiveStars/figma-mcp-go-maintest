@@ -427,6 +427,40 @@ func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewToolWithRawSchema("create_screens",
+		"Create N independent screens in a single call (one undo step). Each entry is its own design-spec tree — use this for distinct screens (Login / Dashboard / Settings) rather than multi-breakpoint clones (use create_responsive_screens for that). Auto-arranges left-to-right with a gap (default 80px) starting after any existing children of the parent, so screens never stack on top of each other. Shares one refMap so later screens can reference earlier ones by temporary spec ID. Inherits smartDefaults / verify / smartDefaultsOptions from the batch unless overridden per-entry. Returns { screens[], summary{ total, requested, warnings, arranged, gap }, refMap, warnings? }.",
+		[]byte(`{
+"type":"object",
+"required":["screens"],
+"properties":{
+  "screens":{
+    "type":"array",
+    "minItems":1,
+    "items":{
+      "type":"object",
+      "required":["spec"],
+      "properties":{
+        "name":{"type":"string"},
+        "spec":{"type":"object"},
+        "mode":{"type":"string"}
+      }
+    }
+  },
+  "parentId":{"type":"string"},
+  "mode":{"type":"string"},
+  "arrange":{"type":"boolean"},
+  "gap":{"type":"number"},
+  "verify":{"type":"boolean"},
+  "smartDefaults":{"type":"boolean"},
+  "smartDefaultsOptions":{"type":"object"}
+}
+}`),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "create_screens", nil, params)
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("create_responsive_screens",
 		mcp.WithDescription("Take one design spec and create N copies — one per breakpoint — each pre-sized with the canonical width / height / column-grid for that breakpoint. Breakpoints: mobile (375x812, 4 col), tablet (768x1024, 8 col), desktop (1440x900, 12 col). The base spec may include a `responsive` key with per-breakpoint overrides (e.g. {mobile: {paddingLeft: 16}, desktop: {paddingLeft: 64}}); arrays are REPLACED not merged. Each created screen gets `<name> · <Mobile|Tablet|Desktop>` suffix in the layers panel. Returns array of created roots with rootId, rootName, width, height per breakpoint. Use after install_default_design_system + create_from_template to scaffold multi-viewport flows in a single call instead of N create_design_from_spec calls."),
 		mcp.WithObject("spec",

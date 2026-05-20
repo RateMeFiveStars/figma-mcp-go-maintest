@@ -610,3 +610,35 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   primitives once downstream usage migrates.
 - Tool count: 102 -> 106 (4 umbrellas added).
 - Go tests: `tools_consolidated_test.go` adds 4 routing tables (manage_style 13 sub-cases, manage_variable 9, manage_page 6, transform_nodes 14) + 1 unknown-tool sanity test = 43 sub-tests.  Plugin tests unchanged (506).
+
+### PR17 — compound batch: create_screens (2026-05-19)
+
+- New tool `create_screens({ screens[], parentId?, mode?, arrange?,
+  gap?, verify?, smartDefaults?, smartDefaultsOptions? })` creates N
+  independent screens in a single call with one `commitUndo`.
+- Each entry in `screens[]` is `{ name?, spec, mode? }` — its own
+  design-spec tree.  Use for distinct screens (Login / Dashboard /
+  Settings); for multi-breakpoint clones keep using
+  `create_responsive_screens`.
+- Auto-arrange: defaults to true, lays new screens left-to-right
+  starting AFTER any existing children of the parent so they don't
+  stack.  Default `gap` is 80px; pass `0` to disable spacing
+  (`arrange: false` skips repositioning entirely).
+- Shared refMap: every per-screen `refMap` is merged into one
+  top-level `refMap`, so later screens can reference earlier ones by
+  the temporary spec IDs the caller used.
+- Inherits `smartDefaults` / `verify` / `smartDefaultsOptions` from
+  the batch unless overridden per entry (`entry.mode` takes precedence
+  over batch `mode`).
+- Returns:
+    ```
+    { screens: [{ index, name, rootId, rootName, type, bounds,
+                  verification?, defaultsApplied? }],
+      summary: { total, requested, warnings, arranged, gap },
+      refMap: {...},
+      warnings?: [...] }
+    ```
+- Tool count: 106 -> 107.  New `TestValidateRPC_CreateScreens` (9
+  sub-tests) covering missing/empty screens, non-array, per-entry
+  spec required + object, name typing, parentId colon format, gap
+  >= 0.  Plugin tests unchanged (506).
