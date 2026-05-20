@@ -227,6 +227,60 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("apply_style_preset",
+		mcp.WithDescription("Re-style a subtree by applying one of 4 visual presets while preserving structure / layout / content. Useful for rapid 'what if' iteration after the first draft is created. Presets: 'modern' (soft 12px radius, 1px gray stroke, subtle drop shadow), 'minimal' (0px radius, no shadow, 1.25x spacing, regular weight), 'playful' (20px radius, 2px amber stroke, bouncy orange shadow, bold text), 'brutalist' (0px radius, hard 3px black stroke, no shadow, bold text). Returns a touched count and the descriptor used."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("Root node ID to re-style, colon format e.g. '4029:12345'"),
+		),
+		mcp.WithString("preset",
+			mcp.Required(),
+			mcp.Description("One of: modern | minimal | playful | brutalist"),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		nodeID, _ := args["nodeId"].(string)
+		preset, _ := args["preset"].(string)
+		resp, err := node.Send(ctx, "apply_style_preset", []string{nodeID}, map[string]interface{}{
+			"nodeId": nodeID,
+			"preset": preset,
+		})
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("adjust_density",
+		mcp.WithDescription("Scale every padding and itemSpacing in a subtree by a density multiplier. Useful when the first draft feels too tight or too loose. Levels: 'compact' (0.5x), 'default' (1x — no-op), 'spacious' (1.5x). Operates only on numeric padding/itemSpacing/counterAxisSpacing fields > 0 — zeros are preserved. Returns touched count and the multiplier."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("Root node ID, colon format e.g. '4029:12345'"),
+		),
+		mcp.WithString("level",
+			mcp.Required(),
+			mcp.Description("One of: compact | default | spacious"),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		nodeID, _ := args["nodeId"].(string)
+		level, _ := args["level"].(string)
+		resp, err := node.Send(ctx, "adjust_density", []string{nodeID}, map[string]interface{}{
+			"nodeId": nodeID,
+			"level":  level,
+		})
+		return renderResponse(resp, err)
+	})
+
+	s.AddTool(mcp.NewTool("extract_pattern",
+		mcp.WithDescription("Walk a subtree and return a reusable design-spec JSON tree (the same shape `create_design_from_spec` consumes). Use to capture a hand-crafted component pattern that the AI wants to re-instantiate elsewhere, or to seed cross-project pattern libraries / organization knowledge notes. Returns { rootId, rootName, spec } where spec is the deep-cloned structure. Read-only."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("Root node ID to extract, colon format e.g. '4029:12345'"),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		nodeID, _ := req.GetArguments()["nodeId"].(string)
+		resp, err := node.Send(ctx, "extract_pattern", []string{nodeID}, map[string]interface{}{"nodeId": nodeID})
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("apply_linter_fixes",
 		mcp.WithDescription("Re-run the design linter on a subtree and auto-fix every finding whose `fixable` flag is true (padding/spacing rounded to 8pt grid, auto-layout enabled on multi-child frames). Optionally filter by rule `codes` or specific `nodeIds`. Use after run_design_linter to close the feedback loop without manual edits."),
 		mcp.WithString("nodeId",

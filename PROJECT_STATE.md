@@ -352,3 +352,42 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   diverge / match, primary-fills diverge / overlap, spacing-scales
   diverge, radii diverge, aggregate union). Full suite: 352 -> 372
   passed.
+
+### PR10 — Iteration tools: style presets, density, pattern extract (2026-05-19)
+
+- Three new tools that let the AI refine a design without rebuilding it:
+    apply_style_preset({ nodeId, preset })   — re-skin in one call
+    adjust_density({ nodeId, level })        — scale paddings + gaps
+    extract_pattern({ nodeId })              — capture reusable spec
+- `apply_style_preset` accepts 4 visual presets:
+    "modern"    — soft 12px radius, light 1px gray stroke, subtle drop
+                  shadow (rgba(0,0,0,0.06), y=2, blur=8)
+    "minimal"   — 0px radius, no shadow, 1.25x spacing multiplier,
+                  text rebiased to Regular
+    "playful"   — 20px radius, 2px amber stroke, bouncy orange shadow,
+                  text rebiased to Bold
+    "brutalist" — 0px radius, hard 3px black stroke, no shadow, bold
+                  text, slightly compressed spacing (0.9x)
+  Structure / layout / content / children are preserved — only cosmetic
+  fields mutate (cornerRadius, strokes/strokeWeight, effects, padding
+  scaling, font style bias on TEXT).
+- `adjust_density` scales every numeric padding + itemSpacing +
+  counterAxisSpacing > 0 across the subtree by 0.5x / 1x / 1.5x.
+  Zeros and `default` level are no-ops so undo is cheap.
+- `extract_pattern` walks a subtree and returns a deep-cloned spec JSON
+  tree the caller can feed back into `create_design_from_spec` or save
+  into `set_ai_state.decisions` / org knowledge.  Captures fills /
+  strokes / effects / sizing / paddings / cornerRadius / strokeWeight,
+  plus characters + fontSize + fontName for TEXT nodes.
+- `complex_ui_workflow` adds an ITERATION TOOLS section after STEP 5
+  pointing the AI at these tools for user-driven refinement
+  ("more playful", "less cramped", "extract this card pattern").
+- Tool count: 95 -> 98. `TestToolSchemas_AllToolsRegistered` bumped
+  to 98. New `TestValidateRPC_ApplyStylePreset` (9 sub-tests),
+  `TestValidateRPC_AdjustDensity` (8 sub-tests), and
+  `TestValidateRPC_ExtractPattern` (4 sub-tests).
+- Plugin tests: 23 new Vitest cases in `iteration-tools.test.ts`
+  (all 4 presets, density compact/default/spacious, child-walking,
+  zero-preservation, pattern extraction with deep clone + TEXT
+  capture + empty-array omission, constant exports). Full suite:
+  372 -> 395 passed.
