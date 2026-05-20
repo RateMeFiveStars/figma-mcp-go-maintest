@@ -10,4 +10,5 @@ func registerWriteTools(s *server.MCPServer, node *Node) {
 	registerWriteComponentTools(s, node)
 	registerWritePrototypeTools(s, node)
 	registerWritePageTools(s, node)
+	registerConsolidatedTools(s, node)
 }

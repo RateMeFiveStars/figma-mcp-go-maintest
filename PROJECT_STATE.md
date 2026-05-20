@@ -564,3 +564,49 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   vs style={{...}}), emitVue SFC shape, emitSwiftUI VStack+padding+
   font+HStack fallback.
   Full suite: 481 -> 506 passed.
+
+### PR16 — consolidated umbrella tools (2026-05-19)
+
+- 4 new umbrella tools route by `op` (and optional `kind`) to the
+  existing primitive RPCs.  Designed for context-constrained agents
+  that don't want to learn 100+ tool names:
+
+    `manage_style({ op, kind, ... })`
+        ops: create | update | delete | list | apply | find_closest
+        kinds: paint | text | effect | grid
+        routes to: create_paint_style / create_text_style /
+        create_effect_style / create_grid_style / update_paint_style /
+        delete_style / get_styles / apply_style_to_node /
+        find_closest_style
+
+    `manage_variable({ op, ... })`
+        ops: create_collection | add_mode | create | set_value |
+             bind | delete | list_defs
+        routes to: create_variable_collection / add_variable_mode /
+        create_variable / set_variable_value / bind_variable_to_node /
+        delete_variable / get_variable_defs
+
+    `manage_page({ op, ... })`
+        ops: add | delete | rename | list | navigate
+        routes to: add_page / delete_page / rename_page / get_pages /
+        navigate_to_page
+
+    `transform_nodes({ op, ... })`
+        ops: move | resize | rotate | reorder | lock | unlock |
+             set_visible | rename | batch_rename | group | ungroup |
+             reparent | delete
+        routes to: move_nodes / resize_nodes / rotate_nodes /
+        reorder_nodes / lock_nodes / unlock_nodes / set_visible /
+        rename_node / batch_rename_nodes / group_nodes / ungroup_nodes /
+        reparent_nodes / delete_nodes
+
+- Routing is data-driven via `ConsolidatedRoute(tool, op, kind)`
+  which returns the underlying RPC name or an actionable error string.
+- All non-routing arguments (op, kind) are forwarded as-is to the
+  underlying RPC, so the existing schema validation + plugin handlers
+  do all the real work — no behavioral changes.
+- The primitives remain registered for backwards compatibility; the
+  consolidated set is purely additive.  Future v2 could drop the
+  primitives once downstream usage migrates.
+- Tool count: 102 -> 106 (4 umbrellas added).
+- Go tests: `tools_consolidated_test.go` adds 4 routing tables (manage_style 13 sub-cases, manage_variable 9, manage_page 6, transform_nodes 14) + 1 unknown-tool sanity test = 43 sub-tests.  Plugin tests unchanged (506).
