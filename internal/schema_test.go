@@ -2042,6 +2042,46 @@ func TestValidateRPC_AuditDesignState(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_AuditA11y(t *testing.T) {
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "no params", params: nil, wantErr: false},
+		{name: "valid AA", params: map[string]interface{}{"level": "AA"}, wantErr: false},
+		{name: "valid AAA", params: map[string]interface{}{"level": "AAA"}, wantErr: false},
+		{name: "invalid level", params: map[string]interface{}{"level": "A"}, wantErr: true},
+		{name: "non-string level", params: map[string]interface{}{"level": 1}, wantErr: true},
+		{
+			name:    "valid nodeId",
+			params:  map[string]interface{}{"nodeId": "4029:12345"},
+			wantErr: false,
+		},
+		{
+			name:    "invalid nodeId",
+			params:  map[string]interface{}{"nodeId": "not-a-node-id"},
+			wantErr: true,
+		},
+		{
+			name:    "non-string nodeId",
+			params:  map[string]interface{}{"nodeId": 42},
+			wantErr: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("audit_a11y", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_ImportBrand(t *testing.T) {
 	cases := []struct {
 		name    string

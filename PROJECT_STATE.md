@@ -487,3 +487,36 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   paint seed presence/secondary 5-stop/accent 3-stop + on-primary
   contrast, text seed count/defaults/custom fonts/monotonic sizing).
   Full suite: 428 -> 453 passed.
+
+### PR14 — audit_a11y (WCAG 2.2 AA/AAA) (2026-05-19)
+
+- New tool `audit_a11y({ nodeId?, level? })` walks a Figma subtree
+  (defaults to the current page) and emits structured WCAG findings:
+    A11Y_CONTRAST_TEXT — text vs nearest visible ancestor background,
+      AA 4.5:1 / 3.0:1 large or AAA 7.0:1 / 4.5:1 large
+    A11Y_TEXT_TOO_SMALL — body text under 12pt
+    A11Y_TOUCH_TARGET_SMALL — interactively-named nodes (Button,
+      Link, Input, Tab, Toggle, ...) under WCAG 2.2 SC 2.5.8 24x24
+      (or 44x44 at AAA)
+    A11Y_HEADING_SKIP — text styles named Heading/H{1..6} that
+      jump levels (e.g. H1 then H3)
+    A11Y_IMAGE_NO_NAME — image fills with blank or generic names
+- Pure helpers in `plugin/src/a11y-helpers.ts` (no figma.* imports,
+  fully unit-testable): relativeLuminance, contrastRatio,
+  isLargeText (>= 18pt OR >= 14pt bold), requiredContrast +
+  meetsContrast with epsilon, isInteractiveName (word-token match
+  against a UI-controls vocabulary), isGenericImageName,
+  headingLevelFromStyleName (regex over "h1".."h6"), meetsTouchTarget,
+  headingSkipGap, summariseFindings.
+- The audit also tracks which rules ran without findings and returns
+  them as `summary.passes` so an agent can confirm a rule was
+  actually exercised rather than silently skipped.
+- Tool count: 100 -> 101.  New `TestValidateRPC_AuditA11y` (8
+  sub-tests) covering nodeId / level acceptance and rejection.
+- Plugin tests: 28 new Vitest cases in `a11y-helpers.test.ts`
+  (luminance bounds + symmetry, large-text rules incl. 14pt
+  semibold rejected, AA/AAA threshold table, interactive-name
+  vocabulary, generic image regex incl. "Rectangle 23",
+  heading-level extraction + invalid levels, touch-target
+  thresholds, heading-skip gap math, summary buckets).
+  Full suite: 453 -> 481 passed.

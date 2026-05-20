@@ -358,4 +358,25 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 		resp, err := node.Send(ctx, "audit_design_state", nil, params)
 		return renderResponse(resp, err)
 	})
+
+	s.AddTool(mcp.NewTool("audit_a11y",
+		mcp.WithDescription("Run a WCAG 2.2 accessibility audit over a Figma subtree (or the current page when no nodeId is supplied). Checks text contrast against ancestor backgrounds (A11Y_CONTRAST_TEXT, AA 4.5:1 / 3.0:1 large or AAA 7.0:1 / 4.5:1 large), body text size >= 12pt (A11Y_TEXT_TOO_SMALL), touch-target size for interactively-named nodes (A11Y_TOUCH_TARGET_SMALL, AA >= 24x24 / AAA >= 44x44), heading-level skips when text styles are named Heading/H1..H6 (A11Y_HEADING_SKIP), and generic / missing image names (A11Y_IMAGE_NO_NAME). Returns { rootId, rootName, level, nodesScanned, findings[], summary{ total, bySeverity, byCode, passes[] } } so an agent can drive fix loops."),
+		mcp.WithString("nodeId",
+			mcp.Description("Optional node ID (colon format) to audit. Defaults to the current page."),
+		),
+		mcp.WithString("level",
+			mcp.Description("WCAG conformance level: 'AA' (default) or 'AAA'."),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args := req.GetArguments()
+		params := map[string]interface{}{}
+		if v, ok := args["nodeId"].(string); ok && v != "" {
+			params["nodeId"] = v
+		}
+		if v, ok := args["level"].(string); ok && v != "" {
+			params["level"] = v
+		}
+		resp, err := node.Send(ctx, "audit_a11y", nil, params)
+		return renderResponse(resp, err)
+	})
 }

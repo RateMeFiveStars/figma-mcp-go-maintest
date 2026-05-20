@@ -320,6 +320,26 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "audit_a11y":
+		if v, ok := params["nodeId"]; ok && v != nil {
+			s, ok := v.(string)
+			if !ok {
+				return "nodeId must be a string"
+			}
+			if s != "" && !ValidNodeID(s) {
+				return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+		if v, ok := params["level"]; ok && v != nil {
+			s, ok := v.(string)
+			if !ok {
+				return "level must be a string"
+			}
+			if s != "" && s != "AA" && s != "AAA" {
+				return fmt.Sprintf("level must be 'AA' or 'AAA', got: %s", s)
+			}
+		}
+
 	case "import_brand":
 		raw, ok := params["primary"]
 		if !ok || raw == nil {

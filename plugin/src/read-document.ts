@@ -9,6 +9,7 @@ import { readAIState } from "./ai-state";
 import { lintTree, applyLinterFix } from "./lint-engine";
 import { getActivityLog } from "./activity-log";
 import { gradeDesign, type GradeDimension } from "./design-grader";
+import { auditA11y } from "./a11y-audit";
 import {
   buildStyleIndex,
   snapToTokens,
@@ -836,6 +837,19 @@ export const handleReadDocumentRequest = async (request: any) => {
         type: request.type,
         requestId: request.requestId,
         data: log,
+      };
+    }
+
+    case "audit_a11y": {
+      const params = request.params || {};
+      const report = await auditA11y({
+        nodeId: typeof params.nodeId === "string" ? params.nodeId : undefined,
+        level: params.level === "AAA" ? "AAA" : "AA",
+      });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: report,
       };
     }
 
