@@ -10,6 +10,7 @@ const sendStatus = () => {
       fileName: figma.root.name,
       pageName: figma.currentPage.name,
       selectionCount: figma.currentPage.selection.length,
+      selectedNodeIds: figma.currentPage.selection.map((n) => n.id),
     },
   });
 };
@@ -30,7 +31,7 @@ const handleRequest = async (request: any) => {
   }
 };
 
-figma.showUI(__html__, { width: 320, height: 230 });
+figma.showUI(__html__, { width: 360, height: 480 });
 sendStatus();
 
 figma.on("selectionchange", () => {
@@ -70,6 +71,24 @@ figma.ui.onmessage = async (message) => {
       figma.ui.postMessage({
         type: response.type,
         requestId: response.requestId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+  if (message.type === "ui-local-request") {
+    // Inspector panel issues a local tool call.  Process it through the
+    // same dispatcher used for server-driven requests, but reply with a
+    // dedicated message type so the UI does NOT relay the result back
+    // over WebSocket.
+    const payload = message.payload || {};
+    const response = await handleRequest(payload);
+    try {
+      figma.ui.postMessage({ type: "ui-local-response", ...response });
+    } catch (err) {
+      figma.ui.postMessage({
+        type: "ui-local-response",
+        requestId: payload.requestId,
         error: err instanceof Error ? err.message : String(err),
       });
     }
