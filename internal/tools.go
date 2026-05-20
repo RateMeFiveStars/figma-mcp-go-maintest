@@ -19,6 +19,7 @@ import (
 func RegisterTools(s *server.MCPServer, node *Node) {
 	registerReadTools(s, node)
 	registerWriteTools(s, node)
+	registerOrgKnowledgeTools(s)
 }
 
 // RegisterPrompts registers MCP prompts on the server.

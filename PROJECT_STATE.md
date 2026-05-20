@@ -642,3 +642,31 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   sub-tests) covering missing/empty screens, non-array, per-entry
   spec required + object, name typing, parentId colon format, gap
   >= 0.  Plugin tests unchanged (506).
+
+### PR18 — cross-session memory + next_step prompt (2026-05-19)
+
+- New Go-side store at `~/.figma-mcp-go/knowledge.json` (override with
+  `$FIGMA_MCP_KNOWLEDGE_PATH`).  Persists across Figma file switches,
+  Figma restarts, and Go server restarts.  Distinct from
+  `set_ai_state` which lives in the .fig file (per-document and lost
+  when the document is moved or duplicated).
+- Four new tools (Go-only — no plugin RPC, so they work even when
+  the plugin is not connected):
+  - `set_org_knowledge({ tag, value, notes? })` — value is auto-
+    parsed as JSON when possible, else stored as a raw string.
+    Idempotent: setting the same tag overwrites it.
+  - `get_org_knowledge({ tag? })` — fetch one or all; empty result
+    is not an error, just `entries: []`.
+  - `delete_org_knowledge({ tag })` — returns `{ deleted: bool, tag }`;
+    deleting a missing tag is not an error.
+  - `list_org_knowledge_tags` — compact tag-only listing (cheap to
+    call before deciding what to fetch).
+- New prompt `next_step({ rootName?, history? })` — returns ONE
+  concrete next action picked from a 7-step checklist (connection,
+  resume from ai_state, audit, design-system seed, org-knowledge
+  reuse, quality grade, finish).  Designed for the case where the
+  AI loses context after a long batch or a disconnect.
+- Tool count: 107 -> 111 (4 org-knowledge tools).  Prompt count: 14
+  -> 15.  `org_knowledge_test.go` adds 8 sub-tests for the disk
+  store (set/get/list/delete, overwrite, persistence across fresh
+  instances, empty-tag rejection).  Plugin tests unchanged (506).
