@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [svelte(), viteSingleFile()],
   root: "./src/ui",
   build: {
-    target: "es2015",
+    target: "es2017",
     cssCodeSplit: false,
     outDir: "../../dist",
     rollupOptions: {

@@ -670,3 +670,11 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   -> 15.  `org_knowledge_test.go` adds 8 sub-tests for the disk
   store (set/get/list/delete, overwrite, persistence across fresh
   instances, empty-tag rejection).  Plugin tests unchanged (506).
+
+### 2026-05-20 - Fix QuickJS stack underflow & SyntaxError
+
+- Thay đổi `target: "es2017"` trong cấu hình `vite.config.main.ts` và `vite.config.ts` của plugin.
+- Lý do: 
+  - Nếu dùng `es2015` (hoặc `es6`), `async/await` bị transpile thành generators, gây lỗi `stack underflow (op=30, pc=119)` trên engine JS của Figma.
+  - Nếu dùng `es2020` hoặc `es2022`, các cú pháp như optional chaining (`?.`) gây lỗi `Syntax error: Unexpected token .`.
+  - `es2017` giữ được nguyên vẹn `async/await` (native) và hạ cấp optional chaining, giải quyết triệt để cả 2 lỗi và tương thích với môi trường Figma.
