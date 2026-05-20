@@ -279,6 +279,60 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "create_screens":
+		raw, ok := params["screens"]
+		if !ok || raw == nil {
+			return "screens is required"
+		}
+		arr, ok := raw.([]interface{})
+		if !ok {
+			return "screens must be an array"
+		}
+		if len(arr) == 0 {
+			return "screens must contain at least one entry"
+		}
+		for i, entry := range arr {
+			obj, ok := entry.(map[string]interface{})
+			if !ok {
+				return fmt.Sprintf("screens[%d] must be an object", i)
+			}
+			spec, ok := obj["spec"]
+			if !ok || spec == nil {
+				return fmt.Sprintf("screens[%d].spec is required", i)
+			}
+			if _, ok := spec.(map[string]interface{}); !ok {
+				return fmt.Sprintf("screens[%d].spec must be an object", i)
+			}
+			if name, has := obj["name"]; has && name != nil {
+				if _, ok := name.(string); !ok {
+					return fmt.Sprintf("screens[%d].name must be a string", i)
+				}
+			}
+		}
+		if v, ok := params["parentId"]; ok && v != nil {
+			s, ok := v.(string)
+			if !ok {
+				return "parentId must be a string"
+			}
+			if s != "" && !ValidNodeID(s) {
+				return fmt.Sprintf("parentId must use colon format e.g. 4029:12345, got: %s", s)
+			}
+		}
+		if v, ok := params["gap"]; ok && v != nil {
+			switch n := v.(type) {
+			case float64:
+				if n < 0 {
+					return "gap must be >= 0"
+				}
+			case int:
+				if n < 0 {
+					return "gap must be >= 0"
+				}
+			default:
+				return "gap must be a number"
+			}
+		}
+
 	case "create_responsive_screens":
 		raw, ok := params["spec"]
 		if !ok || raw == nil {

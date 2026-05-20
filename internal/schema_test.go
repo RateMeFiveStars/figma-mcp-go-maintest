@@ -2241,6 +2241,97 @@ func TestValidateRPC_ImportBrand(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_CreateScreens(t *testing.T) {
+	validSpec := map[string]interface{}{"type": "FRAME"}
+	cases := []struct {
+		name    string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing screens", params: nil, wantErr: true},
+		{name: "screens not array", params: map[string]interface{}{"screens": "x"}, wantErr: true},
+		{name: "empty screens", params: map[string]interface{}{"screens": []interface{}{}}, wantErr: true},
+		{
+			name: "valid single screen",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"name": "Login", "spec": validSpec},
+				},
+			},
+			wantErr: false,
+		},
+		{
+			name: "valid multi-screen",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"name": "Login", "spec": validSpec},
+					map[string]interface{}{"spec": validSpec},
+				},
+				"gap": 100.0,
+			},
+			wantErr: false,
+		},
+		{
+			name: "entry missing spec",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"name": "Login"},
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name: "entry spec not object",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"spec": "not-an-object"},
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name: "entry name not string",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"name": 1, "spec": validSpec},
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name: "bad parentId",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"name": "x", "spec": validSpec},
+				},
+				"parentId": "not-an-id",
+			},
+			wantErr: true,
+		},
+		{
+			name: "negative gap",
+			params: map[string]interface{}{
+				"screens": []interface{}{
+					map[string]interface{}{"name": "x", "spec": validSpec},
+				},
+				"gap": -10.0,
+			},
+			wantErr: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("create_screens", nil, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_CreateResponsiveScreens(t *testing.T) {
 	validSpec := map[string]interface{}{"name": "Home", "type": "FRAME"}
 	cases := []struct {
