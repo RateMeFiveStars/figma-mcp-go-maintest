@@ -449,6 +449,21 @@ func registerWriteCreateTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("import_brand",
+		mcp.WithDescription("Seed a brand-aware design system in the current Figma file from a single primary hex (plus optional secondary, accent, and font families). Derives a full 10-stop primary color ramp (50 → 900) by adjusting lightness around the user's exact hex (which is preserved as 500), plus a hue-tinted Neutral ramp, a 5-stop Secondary ramp, a 3-stop Accent ramp, an OnPrimary text color guaranteed AA-contrast against Primary/500, and 10 text styles (Display Large/Medium, Heading H1-H4, Body Regular/Bold, Caption, Code/Mono) with the requested fonts (Inter / JetBrains Mono fallback). Idempotent — re-running returns existing IDs rather than duplicating. Result: { namespace, paintStyles[], textStyles[], scale, warnings }. After this, reference items with @<namespace>/Primary/500, @<namespace>/Heading/H1, etc."),
+		mcp.WithString("primary", mcp.Required(), mcp.Description("Brand primary color as #RRGGBB. This exact hex becomes the 500 stop; other stops are derived.")),
+		mcp.WithString("namespace", mcp.Description("Namespace prefix for all created styles. Defaults to 'Brand'. Must not contain '/'.")),
+		mcp.WithString("secondary", mcp.Description("Optional secondary color as #RRGGBB. Adds a 5-stop ramp (100, 300, 500, 700, 900).")),
+		mcp.WithString("accent", mcp.Description("Optional accent color as #RRGGBB. Adds a 3-stop ramp (100, 500, 700).")),
+		mcp.WithString("fontFamily", mcp.Description("Sans font family for headings/body. Defaults to 'Inter'. Falls back to Inter if not available.")),
+		mcp.WithString("fontFamilyMono", mcp.Description("Mono font family for code styles. Defaults to 'JetBrains Mono'.")),
+		mcp.WithNumber("neutralHue", mcp.Description("Hue (0-360) for the neutral grey ramp. Defaults to the primary's hue so greys stay cohesive.")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "import_brand", nil, params)
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("install_default_design_system",
 		mcp.WithDescription("Seed a default design system into the current Figma file: paint styles (Primary, Surface, Text, Border, Status), text styles (Display, Heading, Body, Caption, Code), effect styles (Card / Modal shadow, Focus glow), grid styles (12 col web, 4 col mobile, 8pt baseline), component atoms (Button Primary/Secondary/Ghost, Input, Card, Avatar, Tag), and a Tokens variable collection with Light + Dark modes. All names are prefixed with the supplied namespace (default 'Devin/'). Idempotent — running again returns existing IDs instead of creating duplicates. After install, reference items with @Name e.g. fillStyleId: '@Devin/Primary/500' or component: '@Devin/Button/Primary'."),
 		mcp.WithString("namespace", mcp.Description("Namespace prefix for all created styles/components/variables. Defaults to 'Devin'. Must not contain '/'.")),

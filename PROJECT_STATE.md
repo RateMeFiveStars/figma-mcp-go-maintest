@@ -450,3 +450,40 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   empty + 'unknown' fallback, request-ID uniqueness + prefix).
   Full suite: 411 -> 428 passed.
 - Tool count unchanged (99) — the panel calls existing tools.
+
+### PR13 — Brand import: derive a full system from one hex (2026-05-19)
+
+- New tool `import_brand({ primary, namespace?, secondary?, accent?,
+  fontFamily?, fontFamilyMono?, neutralHue? })` lets a caller hand
+  the plugin a single brand primary hex and walks away with a full
+  brand-aware design system in the file.
+- Pure derivation in `plugin/src/brand-import.ts`:
+    parseHex / rgbToHex / rgbToHsl / hslToRgb / hexToHsl / hslToHex
+    deriveColorScale(primary) -> 10-stop ramp (50..900) preserving
+      the user's exact hex at 500, ramping lightness around it
+    relativeLuminance + onColor -> picks #FFFFFF or #000000 for
+      guaranteed AA contrast against the primary
+    buildBrandPaintSeeds(spec) -> primary 10-stop + optional
+      secondary 5-stop + optional accent 3-stop + neutral 10-stop
+      (hue-tinted with primary) + OnPrimary text color
+    buildBrandTextSeeds(spec) -> Display Large/Medium, Heading H1-H4,
+      Body Regular/Bold, Caption, Code/Mono — sans defaults to Inter,
+      mono to JetBrains Mono, fully overridable
+- Figma-side seeder reuses the existing makeSolidPaint + font fallback
+  helpers, is idempotent (re-running returns existing IDs), and
+  emits text-style warnings instead of aborting if a particular
+  font weight can't be loaded.
+- Tool count: 99 -> 100. New `TestValidateRPC_ImportBrand` (13
+  sub-tests) covers primary required, hex format with/without #,
+  invalid hex, optional ramps, namespace slash rejection, hue range,
+  font-family type checks.
+- New regex helper `isValidHexColor` in `schema.go` (re-usable for
+  future tools that take colors).
+- Plugin tests: 25 new Vitest cases in `brand-import.test.ts`
+  (parseHex variants + errors, RGB/HSL roundtrip on real brand
+  colors + greyscale + clamping, scale stop set + 500 preservation
+  + uppercase normalisation + monotonic lightness + stable hue +
+  greyscale primary, luminance bounds, on-color picks per primary,
+  paint seed presence/secondary 5-stop/accent 3-stop + on-primary
+  contrast, text seed count/defaults/custom fonts/monotonic sizing).
+  Full suite: 428 -> 453 passed.

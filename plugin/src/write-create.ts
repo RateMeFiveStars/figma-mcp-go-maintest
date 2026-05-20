@@ -30,6 +30,7 @@ import {
   BREAKPOINTS,
   type Breakpoint,
 } from "./responsive";
+import { importBrand } from "./brand-import";
 import {
   installDefaultDesignSystem,
   listDefaultDesignSystem,
@@ -550,6 +551,24 @@ export const handleWriteCreateRequest = async (request: any) => {
             requested: breakpoints.length,
           },
         },
+      };
+    }
+
+    case "import_brand": {
+      const p = request.params || {};
+      const report = await importBrand({
+        namespace: p.namespace,
+        primary: p.primary,
+        secondary: p.secondary,
+        accent: p.accent,
+        fontFamily: p.fontFamily,
+        fontFamilyMono: p.fontFamilyMono,
+        neutralHue: p.neutralHue,
+      });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: report,
       };
     }
 
