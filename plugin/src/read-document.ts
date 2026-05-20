@@ -8,6 +8,7 @@ import {
 import { readAIState } from "./ai-state";
 import { lintTree, applyLinterFix } from "./lint-engine";
 import { getActivityLog } from "./activity-log";
+import { gradeDesign, type GradeDimension } from "./design-grader";
 
 export const handleReadDocumentRequest = async (request: any) => {
   switch (request.type) {
@@ -571,6 +572,43 @@ export const handleReadDocumentRequest = async (request: any) => {
             fixableCodes,
           },
         },
+      };
+    }
+
+    case "grade_design": {
+      const params = request.params || {};
+      const nodeId = params.nodeId;
+      if (!nodeId) throw new Error("nodeId is required for grade_design");
+      const root = await figma.getNodeByIdAsync(nodeId);
+      if (!root) throw new Error(`Node not found: ${nodeId}`);
+
+      const validFocus = new Set<string>([
+        "overall",
+        "typography",
+        "color",
+        "spacing",
+        "hierarchy",
+        "consistency",
+      ]);
+      let focus: GradeDimension | "overall" = "overall";
+      if (typeof params.focus === "string") {
+        if (!validFocus.has(params.focus)) {
+          throw new Error(
+            `Unknown focus '${params.focus}'. Use one of: ${Array.from(validFocus).join(", ")}.`,
+          );
+        }
+        focus = params.focus as GradeDimension | "overall";
+      }
+      const topK =
+        typeof params.topK === "number" && Number.isFinite(params.topK)
+          ? Math.max(1, Math.min(20, Math.round(params.topK)))
+          : 5;
+
+      const grade = gradeDesign(root as any, { focus, topK });
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: grade,
       };
     }
 

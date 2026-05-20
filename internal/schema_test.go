@@ -1505,6 +1505,38 @@ func TestValidateRPC_RunDesignLinter(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_GradeDesign(t *testing.T) {
+	cases := []struct {
+		name    string
+		nodeIDs []string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing nodeId", nodeIDs: nil, params: nil, wantErr: true},
+		{name: "invalid nodeId", nodeIDs: []string{"bad"}, params: nil, wantErr: true},
+		{name: "valid minimal", nodeIDs: []string{"1:1"}, params: nil, wantErr: false},
+		{name: "valid focus typography", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"focus": "typography"}, wantErr: false},
+		{name: "valid focus overall", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"focus": "overall"}, wantErr: false},
+		{name: "invalid focus value", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"focus": "unknown"}, wantErr: true},
+		{name: "non-string focus", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"focus": 42}, wantErr: true},
+		{name: "valid topK", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"topK": float64(7)}, wantErr: false},
+		{name: "topK too low", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"topK": float64(0)}, wantErr: true},
+		{name: "topK too high", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"topK": float64(99)}, wantErr: true},
+		{name: "topK non-number", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"topK": "five"}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("grade_design", tc.nodeIDs, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_FindClosestStyle(t *testing.T) {
 	if msg := ValidateRPC("find_closest_style", nil, map[string]interface{}{"type": "PAINT"}); msg == "" {
 		t.Error("expected error for missing color when type is PAINT")

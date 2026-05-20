@@ -87,6 +87,14 @@ STEP 5 — VERIFY
 - If non-empty, call apply_linter_fixes({ nodeId: rootId, codes: <those> }).
 - Re-run run_design_linter once after fixes to confirm only intentional
   warnings remain (e.g. contrast errors on illustrations are usually OK).
+- Then call grade_design({ nodeId: rootId }) to score the screen on 5
+  AESTHETIC dimensions the linter cannot see — typography hierarchy,
+  color palette health, spacing rhythm, visual hierarchy / CTA strength,
+  consistency. Read 'topSuggestions[]' — each entry has a concrete
+  'suggestion'. Apply the top 1–3 highest-severity fixes (e.g. make the
+  primary CTA visually heavier, collapse a fragmented palette, snap
+  spacing to the 4/8 base scale), then re-grade. Stop iterating when the
+  overall score is ≥ 85 (letter A- or better) or after 3 iterations.
 - Optionally call get_screenshot on each root to attach to the response.
 
 STEP 6 — SAVE STATE

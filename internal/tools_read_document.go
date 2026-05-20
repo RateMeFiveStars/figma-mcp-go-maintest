@@ -178,6 +178,24 @@ func registerReadDocumentTools(s *server.MCPServer, node *Node) {
 		return renderResponse(resp, err)
 	})
 
+	s.AddTool(mcp.NewTool("grade_design",
+		mcp.WithDescription("Score a UI design subtree on 5 dimensions (typography hierarchy, color palette, spacing rhythm, visual hierarchy / CTA strength, consistency) and return concrete suggestions for the most impactful fixes. Returns 0-100 per dimension + overall score + letter grade + topSuggestions[]. Cheap and deterministic — runs entirely on the spec tree, no vision API. Use after run_design_linter to catch aesthetic issues lint can't see (e.g. 'no primary CTA stands out', 'palette is fragmented')."),
+		mcp.WithString("nodeId",
+			mcp.Required(),
+			mcp.Description("Root node ID to grade, colon format e.g. '4029:12345'"),
+		),
+		mcp.WithString("focus",
+			mcp.Description("Optional dimension to grade in isolation. One of: overall (default), typography, color, spacing, hierarchy, consistency."),
+		),
+		mcp.WithNumber("topK",
+			mcp.Description("Number of top suggestions to return across all dimensions (default 5, max 20)."),
+		),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		params := req.GetArguments()
+		resp, err := node.Send(ctx, "grade_design", nil, params)
+		return renderResponse(resp, err)
+	})
+
 	s.AddTool(mcp.NewTool("apply_linter_fixes",
 		mcp.WithDescription("Re-run the design linter on a subtree and auto-fix every finding whose `fixable` flag is true (padding/spacing rounded to 8pt grid, auto-layout enabled on multi-child frames). Optionally filter by rule `codes` or specific `nodeIds`. Use after run_design_linter to close the feedback loop without manual edits."),
 		mcp.WithString("nodeId",

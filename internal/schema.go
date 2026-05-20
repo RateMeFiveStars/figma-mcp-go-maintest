@@ -41,6 +41,40 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
 		}
 
+	case "grade_design":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+		if raw, ok := params["focus"]; ok && raw != nil {
+			s, ok := raw.(string)
+			if !ok {
+				return "focus must be a string"
+			}
+			validFocus := map[string]bool{
+				"overall":     true,
+				"typography":  true,
+				"color":       true,
+				"spacing":     true,
+				"hierarchy":   true,
+				"consistency": true,
+			}
+			if !validFocus[s] {
+				return fmt.Sprintf("focus must be one of: overall, typography, color, spacing, hierarchy, consistency. Got: %s", s)
+			}
+		}
+		if raw, ok := params["topK"]; ok && raw != nil {
+			f, ok := raw.(float64)
+			if !ok {
+				return "topK must be a number"
+			}
+			if f < 1 || f > 20 {
+				return "topK must be between 1 and 20"
+			}
+		}
+
 	case "apply_linter_fixes":
 		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
 			return "nodeId is required"
