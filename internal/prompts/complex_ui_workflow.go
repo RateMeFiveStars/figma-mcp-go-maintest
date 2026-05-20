@@ -111,6 +111,17 @@ STEP 5 — VERIFY
   divergences list is empty.
 - Optionally call get_screenshot on each root to attach to the response.
 
+ITERATION TOOLS (use AFTER step 5 if the user asks to refine the look):
+- apply_style_preset({ nodeId, preset: "modern"|"minimal"|"playful"|"brutalist" })
+  Re-skins a subtree in one call while preserving layout / content.  Use
+  when the user says e.g. "make it more playful" or "less corporate".
+- adjust_density({ nodeId, level: "compact"|"default"|"spacious" })
+  Scales every padding + itemSpacing by 0.5x / 1x / 1.5x.  Use when the
+  user says "feels too cramped" or "too much whitespace".
+- extract_pattern({ nodeId }) — capture a hand-crafted block as a
+  reusable spec object; feed back into create_design_from_spec or save
+  in your set_ai_state under decisions/pattern_libraries.
+
 STEP 6 — SAVE STATE
 - Call set_ai_state with:
     goal           — the user's original ask in 1 sentence

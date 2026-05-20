@@ -14,6 +14,15 @@ import {
   snapToTokens,
   auditConsistency,
 } from "./token-snap";
+import {
+  applyStylePreset,
+  adjustDensity,
+  extractPattern,
+  STYLE_PRESETS,
+  DENSITY_FACTORS,
+  type StylePreset,
+  type DensityLevel,
+} from "./iteration-tools";
 
 export const handleReadDocumentRequest = async (request: any) => {
   switch (request.type) {
@@ -686,6 +695,78 @@ export const handleReadDocumentRequest = async (request: any) => {
               {},
             ),
           },
+        },
+      };
+    }
+
+    case "apply_style_preset": {
+      const params = request.params || {};
+      const nodeId = params.nodeId;
+      if (!nodeId) throw new Error("nodeId is required for apply_style_preset");
+      const preset = params.preset as StylePreset;
+      if (!preset || !(preset in STYLE_PRESETS)) {
+        throw new Error(
+          `preset must be one of: ${Object.keys(STYLE_PRESETS).join(", ")}`,
+        );
+      }
+      const root = await figma.getNodeByIdAsync(nodeId);
+      if (!root) throw new Error(`Node not found: ${nodeId}`);
+      const result = applyStylePreset(root as any, preset);
+      figma.commitUndo();
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          rootId: (root as any).id,
+          rootName: (root as any).name,
+          preset,
+          touched: result.touched,
+          descriptor: result.descriptor,
+        },
+      };
+    }
+
+    case "adjust_density": {
+      const params = request.params || {};
+      const nodeId = params.nodeId;
+      if (!nodeId) throw new Error("nodeId is required for adjust_density");
+      const level = params.level as DensityLevel;
+      if (!level || !(level in DENSITY_FACTORS)) {
+        throw new Error(
+          `level must be one of: ${Object.keys(DENSITY_FACTORS).join(", ")}`,
+        );
+      }
+      const root = await figma.getNodeByIdAsync(nodeId);
+      if (!root) throw new Error(`Node not found: ${nodeId}`);
+      const result = adjustDensity(root as any, level);
+      figma.commitUndo();
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          rootId: (root as any).id,
+          rootName: (root as any).name,
+          level,
+          multiplier: result.multiplier,
+          touched: result.touched,
+        },
+      };
+    }
+
+    case "extract_pattern": {
+      const params = request.params || {};
+      const nodeId = params.nodeId;
+      if (!nodeId) throw new Error("nodeId is required for extract_pattern");
+      const root = await figma.getNodeByIdAsync(nodeId);
+      if (!root) throw new Error(`Node not found: ${nodeId}`);
+      const spec = extractPattern(root as any);
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: {
+          rootId: (root as any).id,
+          rootName: (root as any).name,
+          spec,
         },
       };
     }

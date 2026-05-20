@@ -1505,6 +1505,89 @@ func TestValidateRPC_RunDesignLinter(t *testing.T) {
 	}
 }
 
+func TestValidateRPC_ApplyStylePreset(t *testing.T) {
+	cases := []struct {
+		name    string
+		nodeIDs []string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing nodeId", nodeIDs: nil, params: map[string]interface{}{"preset": "modern"}, wantErr: true},
+		{name: "invalid nodeId", nodeIDs: []string{"bad"}, params: map[string]interface{}{"preset": "modern"}, wantErr: true},
+		{name: "missing preset", nodeIDs: []string{"1:1"}, params: nil, wantErr: true},
+		{name: "non-string preset", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"preset": 42}, wantErr: true},
+		{name: "unknown preset", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"preset": "weird"}, wantErr: true},
+		{name: "valid modern", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"preset": "modern"}, wantErr: false},
+		{name: "valid minimal", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"preset": "minimal"}, wantErr: false},
+		{name: "valid playful", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"preset": "playful"}, wantErr: false},
+		{name: "valid brutalist", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"preset": "brutalist"}, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("apply_style_preset", tc.nodeIDs, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
+func TestValidateRPC_AdjustDensity(t *testing.T) {
+	cases := []struct {
+		name    string
+		nodeIDs []string
+		params  map[string]interface{}
+		wantErr bool
+	}{
+		{name: "missing nodeId", nodeIDs: nil, params: map[string]interface{}{"level": "compact"}, wantErr: true},
+		{name: "invalid nodeId", nodeIDs: []string{"bad"}, params: map[string]interface{}{"level": "compact"}, wantErr: true},
+		{name: "missing level", nodeIDs: []string{"1:1"}, params: nil, wantErr: true},
+		{name: "non-string level", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"level": 0.5}, wantErr: true},
+		{name: "unknown level", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"level": "huge"}, wantErr: true},
+		{name: "valid compact", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"level": "compact"}, wantErr: false},
+		{name: "valid default", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"level": "default"}, wantErr: false},
+		{name: "valid spacious", nodeIDs: []string{"1:1"}, params: map[string]interface{}{"level": "spacious"}, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("adjust_density", tc.nodeIDs, tc.params)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
+func TestValidateRPC_ExtractPattern(t *testing.T) {
+	cases := []struct {
+		name    string
+		nodeIDs []string
+		wantErr bool
+	}{
+		{name: "missing nodeId", nodeIDs: nil, wantErr: true},
+		{name: "empty nodeId", nodeIDs: []string{""}, wantErr: true},
+		{name: "invalid nodeId", nodeIDs: []string{"bad"}, wantErr: true},
+		{name: "valid nodeId", nodeIDs: []string{"1:1"}, wantErr: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := ValidateRPC("extract_pattern", tc.nodeIDs, nil)
+			if tc.wantErr && msg == "" {
+				t.Errorf("expected error but got none for %q", tc.name)
+			}
+			if !tc.wantErr && msg != "" {
+				t.Errorf("unexpected error %q for %q", msg, tc.name)
+			}
+		})
+	}
+}
+
 func TestValidateRPC_SnapToTokens(t *testing.T) {
 	cases := []struct {
 		name    string

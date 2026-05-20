@@ -96,6 +96,55 @@ func ValidateRPC(tool string, nodeIDs []string, params map[string]interface{}) s
 			}
 		}
 
+	case "apply_style_preset":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+		preset, ok := params["preset"].(string)
+		if !ok || preset == "" {
+			return "preset is required and must be a string"
+		}
+		validPresets := map[string]bool{
+			"modern":    true,
+			"minimal":   true,
+			"playful":   true,
+			"brutalist": true,
+		}
+		if !validPresets[preset] {
+			return fmt.Sprintf("preset must be one of modern|minimal|playful|brutalist, got: %s", preset)
+		}
+
+	case "adjust_density":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+		level, ok := params["level"].(string)
+		if !ok || level == "" {
+			return "level is required and must be a string"
+		}
+		validLevels := map[string]bool{
+			"compact":  true,
+			"default":  true,
+			"spacious": true,
+		}
+		if !validLevels[level] {
+			return fmt.Sprintf("level must be one of compact|default|spacious, got: %s", level)
+		}
+
+	case "extract_pattern":
+		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
+			return "nodeId is required"
+		}
+		if !ValidNodeID(nodeIDs[0]) {
+			return fmt.Sprintf("nodeId must use colon format e.g. 4029:12345, got: %s", nodeIDs[0])
+		}
+
 	case "apply_linter_fixes":
 		if len(nodeIDs) == 0 || nodeIDs[0] == "" {
 			return "nodeId is required"
