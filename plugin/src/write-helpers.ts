@@ -20,6 +20,95 @@ export const makeSolidPaint = (colorInput: any, opacityOverride?: number): Solid
   return paint;
 };
 
+// ── Spec normalizers ─────────────────────────────────────────────────────────
+// Real-world AI agents send `fills: ["#FFFFFF"]` and DROP_SHADOW effects that
+// omit `visible` / `blendMode`. Without normalization, Figma rejects these
+// with confusing validation errors and the entire screen creation aborts.
+// These helpers fill in the obvious defaults so the spec is accepted.
+
+// Convert an entry that might be a hex/rgb string, a `{type:"SOLID", color}`
+// object, or anything else into a valid Paint object. Returns null if the
+// entry cannot be interpreted (caller should skip it).
+export const normalizePaintEntry = (entry: any): Paint | null => {
+  if (entry == null) return null;
+  if (typeof entry === "string") {
+    // "#FFFFFF" or "#fff" or "rgb(...)" — defer to hexToRgb via makeSolidPaint.
+    try {
+      return makeSolidPaint(entry);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (typeof entry !== "object") return null;
+  // Already shaped like a SolidPaint with {r,g,b} color → trust it.
+  if (entry.type) {
+    // If the caller forgot `visible` / `blendMode`, fill them in — Figma
+    // requires them on every Paint object.
+    const out: any = { ...entry };
+    if (out.visible === undefined) out.visible = true;
+    if (out.blendMode === undefined) out.blendMode = "NORMAL";
+    return out as Paint;
+  }
+  // Untagged color object → treat as solid {r,g,b,(a)}.
+  if (typeof entry.r === "number" && typeof entry.g === "number" && typeof entry.b === "number") {
+    return makeSolidPaint(entry);
+  }
+  // Caller passed `{color: "#xxx"}` or `{hex: "#xxx"}` — be generous.
+  if (typeof entry.color === "string") return makeSolidPaint(entry.color, entry.opacity);
+  if (typeof entry.hex === "string") return makeSolidPaint(entry.hex, entry.opacity);
+  return null;
+};
+
+export const normalizePaintArray = (input: any): Paint[] => {
+  if (!Array.isArray(input)) return [];
+  const out: Paint[] = [];
+  for (const entry of input) {
+    const paint = normalizePaintEntry(entry);
+    if (paint) out.push(paint);
+  }
+  return out;
+};
+
+// Convert one Effect entry into a fully-populated Figma Effect. Defaults:
+// visible=true, blendMode="NORMAL", spread=0, offset={x:0,y:0}, radius=0,
+// color={r:0,g:0,b:0,a:0.25}. Accepts color as hex string or {r,g,b} object.
+export const normalizeEffectEntry = (entry: any): Effect | null => {
+  if (!entry || typeof entry !== "object" || !entry.type) return null;
+  const out: any = { ...entry };
+  if (out.visible === undefined) out.visible = true;
+  if (out.blendMode === undefined) out.blendMode = "NORMAL";
+
+  // Shadow / inner-shadow / blur all default these similarly.
+  if (out.type === "DROP_SHADOW" || out.type === "INNER_SHADOW") {
+    if (out.radius === undefined) out.radius = 4;
+    if (out.spread === undefined) out.spread = 0;
+    if (!out.offset || typeof out.offset !== "object") out.offset = { x: 0, y: 2 };
+    if (out.offset.x === undefined) out.offset.x = 0;
+    if (out.offset.y === undefined) out.offset.y = 2;
+    if (out.color === undefined) out.color = { r: 0, g: 0, b: 0, a: 0.25 };
+    else if (typeof out.color === "string") {
+      const rgb = hexToRgb(out.color);
+      out.color = { r: rgb.r, g: rgb.g, b: rgb.b, a: rgb.a != null ? rgb.a : 1 };
+    } else {
+      if (out.color.a === undefined) out.color.a = 1;
+    }
+  }
+  if (out.type === "LAYER_BLUR" || out.type === "BACKGROUND_BLUR") {
+    if (out.radius === undefined) out.radius = 4;
+  }
+  return out as Effect;
+};
+
+export const normalizeEffectArray = (input: any): Effect[] => {
+  if (!Array.isArray(input)) return [];
+  const out: Effect[] = [];
+  for (const entry of input) {
+    const effect = normalizeEffectEntry(entry);
+    if (effect) out.push(effect);
+  }
+  return out;
+};
+
 export const getParentNode = async (parentId: string | undefined) => {
   if (!parentId) return figma.currentPage;
   const parent = await figma.getNodeByIdAsync(parentId);

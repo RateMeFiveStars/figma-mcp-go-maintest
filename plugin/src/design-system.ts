@@ -480,13 +480,35 @@ const ensureVariableCollection = async (
   const created = !collection;
   if (!collection) {
     collection = figma.variables.createVariableCollection(collectionName);
-    collection.renameMode(collection.modes[0].modeId, "Light");
+    try {
+      collection.renameMode(collection.modes[0].modeId, "Light");
+    } catch (e) {
+      // Renaming the default mode is non-essential — it can fail on some
+      // file states with a no-op rename. Ignore and proceed.
+    }
   }
-  // Ensure a Dark mode exists.
+  // Try to add a Dark mode. Figma Free plan caps collections at 1 mode, so
+  // addMode() throws "in addMode: Limited to 1 modes only" — catch that and
+  // fall back to a single-mode collection where Light and Dark resolve to
+  // the same modeId. Variable values are then only set once.
   let darkMode = collection.modes.find((m) => m.name === "Dark");
+  let multiModeAvailable = !!darkMode;
   if (!darkMode) {
-    const darkModeId = collection.addMode("Dark");
-    darkMode = { modeId: darkModeId, name: "Dark" };
+    try {
+      const darkModeId = collection.addMode("Dark");
+      darkMode = { modeId: darkModeId, name: "Dark" };
+      multiModeAvailable = true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      warnings.push(
+        `Variable collection '${collectionName}': could not add 'Dark' mode (${msg}). ` +
+        `Falling back to a single-mode collection — typical on Figma Free plans ` +
+        `which cap a collection at 1 mode. Variables will only have a 'Light' value.`,
+      );
+      // Fall back to the only available mode.
+      darkMode = collection.modes[0];
+      multiModeAvailable = false;
+    }
   }
   const lightMode = collection.modes.find((m) => m.name === "Light") || collection.modes[0];
 
@@ -505,9 +527,13 @@ const ensureVariableCollection = async (
       vCreated = true;
     }
     const lightRgb = hexToRgb(seed.light);
-    const darkRgb = hexToRgb(seed.dark);
     v.setValueForMode(lightMode.modeId, { r: lightRgb.r, g: lightRgb.g, b: lightRgb.b, a: lightRgb.a });
-    v.setValueForMode(darkMode.modeId, { r: darkRgb.r, g: darkRgb.g, b: darkRgb.b, a: darkRgb.a });
+    // Only set a separate Dark value if we actually got a second mode —
+    // setting the same modeId twice is harmless but wastes a Figma roundtrip.
+    if (multiModeAvailable && darkMode.modeId !== lightMode.modeId) {
+      const darkRgb = hexToRgb(seed.dark);
+      v.setValueForMode(darkMode.modeId, { r: darkRgb.r, g: darkRgb.g, b: darkRgb.b, a: darkRgb.a });
+    }
     variables.push({ id: v.id, name: seed.name, created: vCreated });
   }
 
@@ -550,8 +576,28 @@ export const installDefaultDesignSystem = async (
   const effectRes = await ensureEffectStyles(namespace);
   const gridRes = await ensureGridStyles(namespace);
   const componentRes = await ensureComponents(namespace, currentPage, 0, storageY);
-  const variableRes = await ensureVariableCollection(namespace);
-  warnings.push(...variableRes.warnings);
+
+  // Variables are isolated in their own try/catch: an unrelated Figma API
+  // failure (e.g. Free-plan mode limits, account permission issues) must NOT
+  // wipe out the paint/text/effect/grid/component install we already did.
+  let variableEntry: SeedReport["variableCollections"][number] = {
+    id: "",
+    name: ns(namespace, "Tokens"),
+    created: false,
+    modes: [],
+    variables: [],
+  };
+  try {
+    const variableRes = await ensureVariableCollection(namespace);
+    warnings.push(...variableRes.warnings);
+    variableEntry = variableRes.entry;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    warnings.push(
+      `Variable collection install skipped: ${msg}. Paint/text/effect/grid/` +
+        `component styles were created successfully and are usable on their own.`,
+    );
+  }
 
   figma.commitUndo();
 
@@ -562,7 +608,7 @@ export const installDefaultDesignSystem = async (
     effectStyles: effectRes,
     gridStyles: gridRes,
     components: componentRes,
-    variableCollections: [variableRes.entry],
+    variableCollections: [variableEntry],
     warnings,
   };
 };

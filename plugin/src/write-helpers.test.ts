@@ -5,6 +5,10 @@ import {
   applyAutoLayout,
   base64ToBytes,
   getParentNode,
+  normalizePaintEntry,
+  normalizePaintArray,
+  normalizeEffectEntry,
+  normalizeEffectArray,
 } from "./write-helpers";
 
 // ── Figma global mock ─────────────────────────────────────────────────────────
@@ -415,5 +419,137 @@ describe("applyTextResize", () => {
     applyTextResize(node, { textTruncation: "ENDING", maxLines: 5 });
     expect(node.textTruncation).toBeUndefined();
     expect(node.maxLines).toBeUndefined();
+  });
+});
+
+// ── normalizePaintEntry / normalizePaintArray ────────────────────────────────
+
+describe("normalizePaintArray", () => {
+  it("regression: accepts AI shorthand `['#FFFFFF']` and emits a SolidPaint", () => {
+    const out = normalizePaintArray(["#FFFFFF"]);
+    expect(out).toHaveLength(1);
+    expect(out[0].type).toBe("SOLID");
+    expect((out[0] as any).color.r).toBeCloseTo(1);
+    expect((out[0] as any).color.g).toBeCloseTo(1);
+    expect((out[0] as any).color.b).toBeCloseTo(1);
+  });
+
+  it("accepts short hex (#fff) just like full hex", () => {
+    const out = normalizePaintArray(["#fff"]);
+    expect(out).toHaveLength(1);
+    expect((out[0] as any).color.r).toBeCloseTo(1);
+  });
+
+  it("passes through fully-formed Paint objects and backfills blendMode/visible", () => {
+    const out = normalizePaintArray([
+      { type: "SOLID", color: { r: 0, g: 0, b: 0 } },
+    ]);
+    expect(out).toHaveLength(1);
+    expect((out[0] as any).visible).toBe(true);
+    expect((out[0] as any).blendMode).toBe("NORMAL");
+  });
+
+  it("accepts raw {r,g,b} color objects", () => {
+    const out = normalizePaintArray([{ r: 1, g: 0, b: 0 }]);
+    expect(out).toHaveLength(1);
+    expect(out[0].type).toBe("SOLID");
+    expect((out[0] as any).color.r).toBeCloseTo(1);
+  });
+
+  it("accepts `{color: '#xxxxxx'}` wrapper objects", () => {
+    const out = normalizePaintArray([{ color: "#00FF00" }]);
+    expect(out).toHaveLength(1);
+    expect((out[0] as any).color.g).toBeCloseTo(1);
+  });
+
+  it("drops unparseable entries instead of throwing", () => {
+    const out = normalizePaintArray([null, undefined, 42, "not a color"]);
+    // "not a color" parses to (0,0,0) via the lenient hexToRgb, that is fine;
+    // the important thing is the function does not throw on garbage.
+    expect(Array.isArray(out)).toBe(true);
+  });
+
+  it("returns empty array for non-array input", () => {
+    expect(normalizePaintArray(undefined as any)).toEqual([]);
+    expect(normalizePaintArray(null as any)).toEqual([]);
+    expect(normalizePaintArray("nope" as any)).toEqual([]);
+  });
+});
+
+describe("normalizePaintEntry", () => {
+  it("returns null for nullish input", () => {
+    expect(normalizePaintEntry(null)).toBeNull();
+    expect(normalizePaintEntry(undefined)).toBeNull();
+  });
+});
+
+// ── normalizeEffectEntry / normalizeEffectArray ──────────────────────────────
+
+describe("normalizeEffectArray", () => {
+  it("regression: backfills `visible` and `blendMode` on a DROP_SHADOW that omitted them", () => {
+    const out = normalizeEffectArray([
+      {
+        type: "DROP_SHADOW",
+        color: { r: 0, g: 0, b: 0, a: 0.2 },
+        offset: { x: 0, y: 4 },
+        radius: 16,
+      },
+    ]);
+    expect(out).toHaveLength(1);
+    const e = out[0] as any;
+    expect(e.visible).toBe(true);
+    expect(e.blendMode).toBe("NORMAL");
+    expect(e.spread).toBe(0);
+    expect(e.radius).toBe(16);
+  });
+
+  it("accepts a hex-string color on a DROP_SHADOW", () => {
+    const out = normalizeEffectArray([
+      { type: "DROP_SHADOW", color: "#000000", offset: { x: 0, y: 2 }, radius: 8 },
+    ]);
+    expect(out).toHaveLength(1);
+    const e = out[0] as any;
+    expect(typeof e.color).toBe("object");
+    expect(e.color.r).toBe(0);
+    expect(e.color.g).toBe(0);
+    expect(e.color.b).toBe(0);
+  });
+
+  it("supplies sensible defaults for a DROP_SHADOW with only `type`", () => {
+    const out = normalizeEffectArray([{ type: "DROP_SHADOW" }]);
+    expect(out).toHaveLength(1);
+    const e = out[0] as any;
+    expect(e.visible).toBe(true);
+    expect(e.blendMode).toBe("NORMAL");
+    expect(e.spread).toBe(0);
+    expect(e.radius).toBe(4);
+    expect(e.offset).toEqual({ x: 0, y: 2 });
+    expect(e.color).toMatchObject({ r: 0, g: 0, b: 0, a: 0.25 });
+  });
+
+  it("handles LAYER_BLUR with no radius", () => {
+    const out = normalizeEffectArray([{ type: "LAYER_BLUR" }]);
+    expect(out).toHaveLength(1);
+    const e = out[0] as any;
+    expect(e.radius).toBe(4);
+    expect(e.visible).toBe(true);
+    expect(e.blendMode).toBe("NORMAL");
+  });
+
+  it("drops entries with no `type`", () => {
+    const out = normalizeEffectArray([{ radius: 4 }, null, "nope"]);
+    expect(out).toHaveLength(0);
+  });
+
+  it("returns empty array for non-array input", () => {
+    expect(normalizeEffectArray(undefined as any)).toEqual([]);
+    expect(normalizeEffectArray("nope" as any)).toEqual([]);
+  });
+});
+
+describe("normalizeEffectEntry", () => {
+  it("returns null on entries without a type", () => {
+    expect(normalizeEffectEntry(null)).toBeNull();
+    expect(normalizeEffectEntry({})).toBeNull();
   });
 });

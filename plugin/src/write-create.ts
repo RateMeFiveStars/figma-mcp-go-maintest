@@ -10,6 +10,8 @@ import {
   buildLayoutGrids,
   applyStrokeAdvanced,
   applyTextResize,
+  normalizePaintArray,
+  normalizeEffectArray,
 } from "./write-helpers";
 import { loadFontWithFallback } from "./fonts";
 import {
@@ -107,9 +109,17 @@ const applyPaints = async (node: any, spec: any, ctx?: DesignSpecContext) => {
       console.warn("Failed to apply fillStyleId", e);
     }
   } else if ("fills" in node) {
-    if (Array.isArray(spec.fills)) node.fills = spec.fills as Paint[];
-    else if (spec.gradient && spec.type !== "IMAGE") node.fills = [makeGradientPaint(spec.gradient)];
-    else if (spec.fillColor && spec.type !== "IMAGE") node.fills = [makeSolidPaint(spec.fillColor, spec.fillOpacity)];
+    if (Array.isArray(spec.fills)) {
+      // Accept the natural AI shorthand `fills: ["#FFFFFF"]` and the long
+      // form `fills: [{type:"SOLID", color:{r,g,b}}]`. normalizePaintArray
+      // also backfills missing `visible` / `blendMode` so Figma's strict
+      // Paint validator does not reject otherwise valid colors.
+      node.fills = normalizePaintArray(spec.fills);
+    } else if (spec.gradient && spec.type !== "IMAGE") {
+      node.fills = [makeGradientPaint(spec.gradient)];
+    } else if (spec.fillColor && spec.type !== "IMAGE") {
+      node.fills = [makeSolidPaint(spec.fillColor, spec.fillOpacity)];
+    }
   }
 
   if ("strokeStyleId" in node && spec.strokeStyleId) {
@@ -120,8 +130,11 @@ const applyPaints = async (node: any, spec: any, ctx?: DesignSpecContext) => {
       console.warn("Failed to apply strokeStyleId", e);
     }
   } else if ("strokes" in node) {
-    if (Array.isArray(spec.strokes)) node.strokes = spec.strokes as Paint[];
-    else if (spec.strokeColor) node.strokes = [makeSolidPaint(spec.strokeColor, spec.strokeOpacity)];
+    if (Array.isArray(spec.strokes)) {
+      node.strokes = normalizePaintArray(spec.strokes);
+    } else if (spec.strokeColor) {
+      node.strokes = [makeSolidPaint(spec.strokeColor, spec.strokeOpacity)];
+    }
   }
   if (spec.strokeWeight != null && "strokeWeight" in node) {
     node.strokeWeight = Number(spec.strokeWeight);
@@ -138,7 +151,12 @@ const applyNodeProperties = (node: any, spec: any, ctx?: DesignSpecContext) => {
   if (spec.rotation != null && "rotation" in node) node.rotation = Number(spec.rotation);
   if (spec.cornerRadius != null && "cornerRadius" in node) node.cornerRadius = Number(spec.cornerRadius);
   if (spec.constraints && "constraints" in node) node.constraints = spec.constraints;
-  if (Array.isArray(spec.effects) && "effects" in node) node.effects = spec.effects as Effect[];
+  if (Array.isArray(spec.effects) && "effects" in node) {
+    // normalizeEffectArray backfills `visible` / `blendMode` / `spread` etc.
+    // so Figma does not reject DROP_SHADOW entries that the AI sent in their
+    // minimal natural form.
+    node.effects = normalizeEffectArray(spec.effects);
+  }
   // Paints need await now, so we return a promise
   return applyPaints(node, spec, ctx);
 };

@@ -253,6 +253,38 @@ describe("installDefaultDesignSystem", () => {
     }
     expect(report.warnings).toEqual(expect.any(Array));
   });
+
+  it("regression (Figma Free plan): when addMode throws 'Limited to 1 modes only', install still succeeds with paint/text/effect/grid/component styles created and only a single-mode variable collection", async () => {
+    // Patch the existing figma stub so createVariableCollection returns a
+    // collection whose addMode() throws the exact error Figma uses on Free
+    // plan files. Other surfaces are untouched.
+    const realCreateVariableCollection = (globalThis as any).figma.variables.createVariableCollection;
+    (globalThis as any).figma.variables.createVariableCollection = (name: string) => {
+      const collection = realCreateVariableCollection(name);
+      collection.addMode = () => {
+        throw new Error("in addMode: Limited to 1 modes only");
+      };
+      return collection;
+    };
+
+    const report = await installDefaultDesignSystem();
+
+    // The paint/text/effect/grid/component styles must STILL be installed —
+    // failing to add a second variable mode must not abort the whole seed.
+    expect(report.paintStyles.length).toBeGreaterThan(0);
+    expect(report.textStyles.length).toBeGreaterThan(0);
+    expect(report.effectStyles.length).toBeGreaterThan(0);
+    expect(report.gridStyles.length).toBeGreaterThan(0);
+    expect(report.components.length).toBeGreaterThan(0);
+
+    // The variable collection itself was created with a single mode.
+    expect(report.variableCollections).toHaveLength(1);
+    expect(report.variableCollections[0].modes.length).toBe(1);
+
+    // A clear warning is surfaced so the AI knows what happened.
+    const text = report.warnings.join("\n");
+    expect(text).toMatch(/Limited to 1 modes only|single-mode|Free plan/i);
+  });
 });
 
 describe("listDefaultDesignSystem", () => {
