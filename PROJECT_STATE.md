@@ -275,3 +275,38 @@ Kiem tra thuc hien tren Windows tai `D:\Coding\figma-mcp-go-main`:
   rendering, CTA presence, progress-dot count, last-step Finish swap,
   etc.); 8 new schema sub-tests in `TestValidateRPC_CreateFromTemplate`.
   Full suite: 333 passed.
+
+### PR8 — Design grader (rule-based UI quality scoring, 2026-05-19)
+
+- New tool `grade_design({ nodeId, focus?, topK? })` scores a UI subtree
+  on 5 dimensions the linter cannot see:
+    typography  — hierarchy ladder, font-family discipline, heading
+                  presence, size ratio sanity
+    color       — palette breadth, near-duplicate fills, accent
+                  presence (vibrant vs all-grayscale)
+    spacing     — share of values off the 4/8 base scale, diversity of
+                  distinct paddings/gaps
+    hierarchy   — primary CTA discriminability (multiple buttons with
+                  identical visual weight, too many filled CTAs)
+    consistency — distinct corner-radius and stroke-weight counts
+  Returns 0–100 per dimension, overall score, letter grade (A+..F), and
+  a `topSuggestions[]` array (configurable `topK`, default 5) sorted by
+  severity. Each finding has a stable `code`, a concrete `suggestion`,
+  and a `details` object the AI can reason over.
+- `focus` param lets the AI grade a single dimension in isolation when
+  iterating on a specific axis (e.g. `focus: "color"` after collapsing a
+  palette).
+- Entirely deterministic, no vision API needed — cheap to call in a
+  feedback loop. Plugin runs grader on the live Figma node tree via
+  same dispatch pattern as `run_design_linter`.
+- `complex_ui_workflow` STEP 5 now mandates `grade_design` after lint
+  passes, with a fix-and-re-grade loop that stops at score ≥ 85 or 3
+  iterations.
+- Tool count: 92 -> 93. `TestToolSchemas_AllToolsRegistered` bumped to
+  93. New `TestValidateRPC_GradeDesign` with 11 sub-tests (missing /
+  invalid nodeId, focus enum + non-string, topK range + non-number).
+- Plugin tests: 19 new Vitest cases in `design-grader.test.ts`
+  (typography ladder, palette breadth, accent detection, near-duplicate
+  fills, spacing off-scale, hierarchy equal-CTAs, too-many filled CTAs,
+  consistency radii/strokes, severity sorting, focus filter). Full
+  suite: 333 -> 352 passed.
